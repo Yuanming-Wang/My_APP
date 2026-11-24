@@ -1,55 +1,65 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
 
 interface ModalProps {
   open: boolean
   onClose: () => void
   children: React.ReactNode
   title?: string
+  label?: string
 }
 
-export function Modal({ open, onClose, children, title }: ModalProps) {
-  const overlayRef = useRef<HTMLDivElement>(null)
+export function Modal({ open, onClose, children, title, label }: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
+    const dialog = dialogRef.current
+    if (!open || !dialog) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      document.body.style.overflow = previousOverflow
     }
-    return () => { document.body.style.overflow = '' }
   }, [open])
 
   if (!open) return null
 
   return createPortal(
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-[9999] flex items-end justify-center"
-      onClick={(e) => { if (e.target === overlayRef.current) onClose() }}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={label}
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto my-0 max-h-[85dvh] w-full max-w-[480px] overflow-auto rounded-t-[28px] border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-ink/40 backdrop:backdrop-blur-sm sm:inset-y-0 sm:my-auto sm:w-[calc(100%-3rem)] sm:rounded-[24px]"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose()
+      }}
     >
-      {/* 遮罩 */}
-      <div className="absolute inset-0 bg-black/50" style={{ animation: 'fadeIn 200ms ease' }} />
-
-      {/* 内容 */}
-      <div
-        className="relative w-full max-w-[480px] bg-white rounded-t-[16px] max-h-[80vh] overflow-auto"
-        style={{ animation: 'slideUp 200ms ease' }}
-      >
-        {title && (
-          <div className="sticky top-0 bg-white border-b border-[#E8E8E8] px-4 py-3 flex items-center justify-between">
-            <h3 className="text-[16px] font-medium text-[#1A1A1A]">{title}</h3>
-            <button
-              onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F5F5F5] transition-colors"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-        )}
-        {children}
-      </div>
-    </div>,
+      {title && (
+        <div className="sticky top-0 z-10 bg-surface border-b border-line px-6 py-4 flex items-center justify-between">
+          <h2 id={titleId} className="text-lg font-semibold text-ink tracking-heading">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭窗口"
+            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-soft active:scale-95 transition-all"
+          >
+            <X size={20} strokeWidth={1.8} />
+          </button>
+        </div>
+      )}
+      {children}
+    </dialog>,
     document.body
   )
 }

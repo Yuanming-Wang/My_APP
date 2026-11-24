@@ -20,10 +20,14 @@ export function Toast({ message, duration = 2500, onClose }: ToastProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center pointer-events-none"
-      style={{ opacity: visible ? 1 : 0, transition: 'opacity 200ms ease' }}
+      className="fixed bottom-24 left-0 right-0 z-[10000] flex justify-center pointer-events-none px-4"
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translateY(0)' : 'translateY(8px)',
+        transition: 'all 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+      }}
     >
-      <div className="px-4 py-3 bg-black/75 text-white text-[14px] rounded-[8px] max-w-[280px] text-center">
+      <div className="px-6 py-3.5 bg-ink text-canvas text-[16px] font-medium rounded-xl max-w-[380px] text-center shadow-lift">
         {message}
       </div>
     </div>,

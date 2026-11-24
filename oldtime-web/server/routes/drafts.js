@@ -14,7 +14,8 @@ router.post('/', validateDraft, (req, res) => {
 router.get('/:id', (req, res) => {
   const draft = getDraft(db, req.params.id)
   if (!draft) return res.status(404).json({ success: false, error: '草稿不存在或已过期' })
-  res.json({ success: true, data: draft })
+  const { owner_id, ...sharedDraft } = draft
+  res.json({ success: true, data: sharedDraft })
 })
 
 router.put('/:id/photos/:photoId', validateStory, (req, res) => {
@@ -23,7 +24,7 @@ router.put('/:id/photos/:photoId', validateStory, (req, res) => {
 })
 
 router.post('/:id/complete', (req, res) => {
-  const book = completeDraft(db, req.params.id)
+  const { owner_id, ...book } = completeDraft(db, req.params.id)
   res.json({ success: true, data: book })
 })
 

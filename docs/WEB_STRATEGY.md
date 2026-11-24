@@ -130,5 +130,5 @@ PWA 安装、离线阅读、书籍归属、收藏馆、回访。
 
 - 原始产品方案：[PRODUCT.md](PRODUCT.md)
 - 技术现状与路线：[ENGINEERING.md](ENGINEERING.md)
-- 视觉规范：[VISUAL.md](../design/VISUAL.md)
+- 视觉规范：[DESIGN.md](DESIGN.md)
 - 工程约定：[AGENTS.md](../AGENTS.md)

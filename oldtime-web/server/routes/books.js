@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import db from '../db.js'
-import { validateBook, validatePagination } from '../middleware/validate.js'
+import { validateBook, validateBookPatch, validatePagination } from '../middleware/validate.js'
 import {
   claimLegacyBooks,
   createBook,
@@ -8,6 +8,7 @@ import {
   getBook,
   getBookByShare,
   listBooks,
+  restoreBook,
   updateBook,
 } from '../services/books.js'
 
@@ -20,10 +21,16 @@ router.get('/', validatePagination, (req, res) => {
   res.json({ success: true, data: result.books, pagination: result.pagination })
 })
 
+router.get('/trash', validatePagination, (req, res) => {
+  const result = listBooks(db, req.ownerId, req.pagination, {}, true)
+  res.json({ success: true, data: result.books, pagination: result.pagination })
+})
+
 router.get('/slug/:slug', (req, res) => {
   const book = getBookByShare(db, req.params.slug)
   if (!book) return res.status(404).json({ success: false, error: '书籍不存在或链接已失效' })
-  res.json({ success: true, data: book })
+  const { owner_id, ...sharedBook } = book
+  res.json({ success: true, data: sharedBook })
 })
 
 router.post('/claim-legacy', (req, res) => {
@@ -42,8 +49,13 @@ router.post('/', validateBook, (req, res) => {
   res.status(201).json({ success: true, data: book })
 })
 
-router.patch('/:id', (req, res) => {
+router.patch('/:id', validateBookPatch, (req, res) => {
   const book = updateBook(db, req.params.id, req.ownerId, req.body)
+  res.json({ success: true, data: book })
+})
+
+router.post('/:id/restore', (req, res) => {
+  const book = restoreBook(db, req.params.id, req.ownerId)
   res.json({ success: true, data: book })
 })
 

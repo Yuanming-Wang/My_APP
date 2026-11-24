@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
+import { buildPageText } from '../../src/lib/generator.ts'
 
 const tempDir = mkdtempSync(join(tmpdir(), 'oldtime-api-'))
 process.env.OLD_TIME_DB_PATH = join(tempDir, 'test.db')
@@ -77,6 +78,12 @@ async function createBook(owner, overrides = {}) {
   return result.json.data
 }
 
+test('new pages keep the whole original story and support photo-only pages', () => {
+  const story = '我把这段记忆写进了纪念册。'.repeat(12) + '\n这一段也要完整保留。'
+  assert.equal(buildPageText(story, 0).polishedStory, story)
+  assert.equal(buildPageText(' ', 1).polishedStory, '')
+})
+
 test('health and migration version', async () => {
   const result = await request('/api/health')
   assert.equal(result.res.status, 200)
@@ -136,9 +143,88 @@ test('books are isolated by owner and share uses a random token', async () => {
   const shared = await request(`/api/books/slug/${book.share_slug}`)
   assert.equal(shared.res.status, 200)
   assert.equal(shared.json.data.id, book.id)
+  assert.equal(Object.hasOwn(shared.json.data, 'owner_id'), false)
 
   const deleteA = await request(`/api/books/${book.id}`, { method: 'DELETE', owner: ownerA })
   assert.equal(deleteA.res.status, 200)
+})
+
+test('published book edits preserve media, enforce ownership, and reach existing share links', async () => {
+  const owner = randomUUID()
+  const outsider = randomUUID()
+  const book = await createBook(owner, {
+    pages: [
+      { imageUrl: '/uploads/old-cover.jpg', audioUrl: '/uploads/story.webm', rawStory: '旧故事' },
+      { imageUrl: '/uploads/new-cover.jpg' },
+    ],
+  })
+  const other = await createBook(owner)
+  const patchUrl = `/api/books/${book.id}`
+  const edit = {
+    title: '团圆的日子',
+    coverImageUrl: book.pages[1].image_url,
+    pages: [{ id: book.pages[0].id, chapterTitle: '第一次相聚', story: '那天家人都来了。' }],
+  }
+
+  const denied = await request(patchUrl, { owner: outsider, method: 'PATCH', body: edit })
+  assert.equal(denied.res.status, 404)
+  const invalidTitle = await request(patchUrl, { owner, method: 'PATCH', body: { title: ' ' } })
+  assert.equal(invalidTitle.res.status, 400)
+  const invalidCover = await request(patchUrl, { owner, method: 'PATCH', body: { coverImageUrl: other.cover_image_url } })
+  assert.equal(invalidCover.res.status, 400)
+  const failed = await request(patchUrl, {
+    owner,
+    method: 'PATCH',
+    body: { ...edit, pages: [...edit.pages, { id: other.pages[0].id, story: '不属于这本书' }] },
+  })
+  assert.equal(failed.res.status, 400)
+  const original = await request(patchUrl, { owner })
+  assert.equal(original.json.data.title, book.title)
+  assert.equal(original.json.data.pages[0].raw_story, '旧故事')
+
+  const saved = await request(patchUrl, { owner, method: 'PATCH', body: edit })
+  assert.equal(saved.res.status, 200)
+  const shared = await request(`/api/books/slug/${book.share_token}`)
+  assert.equal(shared.json.data.title, edit.title)
+  assert.equal(shared.json.data.cover_image_url, edit.coverImageUrl)
+  assert.equal(shared.json.data.pages[0].id, book.pages[0].id)
+  assert.equal(shared.json.data.pages[0].audio_url, '/uploads/story.webm')
+  assert.equal(shared.json.data.pages[0].chapter_title, edit.pages[0].chapterTitle)
+  assert.equal(shared.json.data.pages[0].polished_story, edit.pages[0].story)
+})
+
+test('trash is owner-only and restoring reopens the original share without purging its assets', async () => {
+  const owner = randomUUID()
+  const outsider = randomUUID()
+  const asset = await uploadImage(owner)
+  const book = await createBook(owner, { pages: [{ imageUrl: asset.url }] })
+  const restorePath = `/api/books/${book.id}/restore`
+  const sharePath = `/api/books/slug/${book.share_token}`
+
+  const deleted = await request(`/api/books/${book.id}`, { method: 'DELETE', owner })
+  assert.equal(deleted.res.status, 200)
+  const trash = await request('/api/books/trash?limit=1', { owner })
+  assert.equal(trash.json.pagination.total, 1)
+  assert.equal(trash.json.data[0].id, book.id)
+  assert.ok(trash.json.data[0].deleted_at)
+  const hidden = await request('/api/books/trash', { owner: outsider })
+  assert.deepEqual(hidden.json.data, [])
+  const denied = await request(restorePath, { owner: outsider, method: 'POST' })
+  assert.equal(denied.res.status, 404)
+  const unavailable = await request(sharePath)
+  assert.equal(unavailable.res.status, 404)
+
+  db.prepare("UPDATE books SET deleted_at = datetime('now', '-31 days') WHERE id = ?").run(book.id)
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const restored = await request(restorePath, { owner, method: 'POST' })
+    assert.equal(restored.res.status, 200)
+    assert.equal(restored.json.data.deleted_at, null)
+  }
+  const shared = await request(sharePath)
+  assert.equal(shared.res.status, 200)
+  assert.equal(shared.json.data.id, book.id)
+  assert.ok(!purgeDeletedBooks(db).books.some((item) => item.id === book.id))
+  assert.equal(db.prepare('SELECT book_id FROM assets WHERE id = ?').get(asset.id).book_id, book.id)
 })
 
 test('legacy books can be claimed by an owner', async () => {
@@ -301,10 +387,15 @@ test('draft completes into a book and keeps attached assets', async () => {
   assert.equal(created.res.status, 201)
 
   const draft = created.json.data
-  const completed = await request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner })
+  const collaborator = randomUUID()
+  const sharedDraft = await request(`/api/drafts/${draft.id}`, { owner: collaborator })
+  assert.equal(sharedDraft.res.status, 200)
+  assert.equal(Object.hasOwn(sharedDraft.json.data, 'owner_id'), false)
+  const completed = await request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner: collaborator })
   assert.equal(completed.res.status, 200)
   assert.match(completed.json.data.share_slug, /^[A-Za-z0-9_-]{16}$/)
   assert.equal(completed.json.data.pages.length, 1)
+  assert.equal(Object.hasOwn(completed.json.data, 'owner_id'), false)
 
   const completedAgain = await request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner })
   assert.equal(completedAgain.res.status, 409)

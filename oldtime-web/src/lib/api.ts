@@ -22,6 +22,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 // 书籍 API
+export interface BookUpdate {
+  title?: string
+  coverImageUrl?: string
+  pages?: Array<{ id: string; chapterTitle?: string; story?: string }>
+}
+
 export const booksApi = {
   list: (page = 1, limit = 20) =>
     request<{ success: boolean; data: any[]; pagination: any }>(`/books?page=${page}&limit=${limit}`),
@@ -38,8 +44,23 @@ export const booksApi = {
       body: JSON.stringify(book),
     }),
 
+  update: (id: string, book: BookUpdate) =>
+    request<{ success: boolean; data: any }>(`/books/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(book),
+    }),
+
   delete: (id: string) =>
     request<{ success: boolean }>(`/books/${id}`, { method: 'DELETE' }),
+
+  trash: (page: number) =>
+    request<{
+      data: Array<{ id: string; title: string; deleted_at: string }>
+      pagination: { hasNext: boolean; hasPrev: boolean }
+    }>(`/books/trash?page=${page}`),
+
+  restore: (id: string) =>
+    request<{ success: boolean; data: any }>(`/books/${id}/restore`, { method: 'POST' }),
 }
 
 // 上传 API
@@ -140,22 +161,20 @@ export const draftsApi = {
 }
 
 // 图片压缩工具
-export function compressImage(file: File, maxWidth = 1200, quality = 0.8): Promise<File> {
+export function compressImage(file: File, maxDimension = 1200, quality = 0.8): Promise<File> {
   return new Promise((resolve, reject) => {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     const img = new Image()
+    const source = URL.createObjectURL(file)
 
     img.onload = () => {
-      let { width, height } = img
-      if (width > maxWidth) {
-        height = (height * maxWidth) / width
-        width = maxWidth
-      }
-
-      canvas.width = width
-      canvas.height = height
-      ctx?.drawImage(img, 0, 0, width, height)
+      URL.revokeObjectURL(source)
+      const { naturalWidth: width, naturalHeight: height } = img
+      const scale = Math.min(1, maxDimension / Math.max(width, height))
+      canvas.width = Math.max(1, Math.round(width * scale))
+      canvas.height = Math.max(1, Math.round(height * scale))
+      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height)
 
       canvas.toBlob(
         (blob) => {
@@ -171,7 +190,10 @@ export function compressImage(file: File, maxWidth = 1200, quality = 0.8): Promi
       )
     }
 
-    img.onerror = () => reject(new Error('图片加载失败'))
-    img.src = URL.createObjectURL(file)
+    img.onerror = () => {
+      URL.revokeObjectURL(source)
+      reject(new Error('图片加载失败'))
+    }
+    img.src = source
   })
 }

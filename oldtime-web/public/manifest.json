@@ -4,8 +4,8 @@
   "description": "让每一位老人都能拥有一本值得珍藏的数字纪念册",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#8B4513",
+  "background_color": "#F7F3EA",
+  "theme_color": "#F7F3EA",
   "orientation": "portrait",
   "icons": [
     {

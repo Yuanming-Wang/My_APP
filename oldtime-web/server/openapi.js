@@ -41,6 +41,31 @@ const bookSchema = {
   },
 }
 
+const bookPatchSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', minLength: 1, maxLength: 50 },
+    subtitle: { type: 'string' },
+    theme: { type: 'string' },
+    coverImageUrl: { type: 'string', description: '本册现有内页的照片或视频封面 URL' },
+    certificateText: { type: 'string' },
+    pages: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        required: ['id'],
+        anyOf: [{ required: ['chapterTitle'] }, { required: ['story'] }],
+        properties: {
+          id: { type: 'string', minLength: 1 },
+          chapterTitle: { type: 'string', minLength: 1, maxLength: 50 },
+          story: { type: 'string', maxLength: 500 },
+        },
+      },
+    },
+  },
+}
+
 const draftSchema = {
   type: 'object',
   properties: {
@@ -91,8 +116,25 @@ export const openapi = {
     },
     '/books/{id}': {
       get: { summary: '获取单本书籍', responses: { 200: { description: 'OK' }, 404: { description: '不存在' } } },
-      patch: { summary: '更新书籍', responses: { 200: { description: '更新成功' } } },
+      patch: {
+        summary: '更新书籍封面或内页文字',
+        requestBody: { required: true, content: { 'application/json': { schema: bookPatchSchema } } },
+        responses: { 200: { description: '更新成功' }, 400: { description: '参数错误' }, 404: { description: '不存在' } },
+      },
       delete: { summary: '软删除书籍（移入回收站）', responses: { 200: { description: '删除成功' }, 404: { description: '不存在' } } },
+    },
+    '/books/trash': {
+      get: {
+        summary: '获取当前 owner 的回收站书籍',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50 } },
+        ],
+        responses: { 200: { description: '回收站书籍列表（不包含内页）' } },
+      },
+    },
+    '/books/{id}/restore': {
+      post: { summary: '把书籍恢复到当前 owner 的书架', responses: { 200: { description: '恢复成功' }, 404: { description: '不存在' } } },
     },
     '/books/slug/{slug}': {
       get: { summary: '按分享 token 获取书籍', responses: { 200: { description: 'OK' }, 404: { description: '链接失效' } } },

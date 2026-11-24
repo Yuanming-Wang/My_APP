@@ -1,37 +1,35 @@
 import { create } from 'zustand'
+import { v4 as uuid } from 'uuid'
 import type { AudioRecording, Book, BookPage, DraftMedia } from '../types'
 import { buildBookPayload, buildPageText } from '../lib/generator'
-import { booksApi } from '../lib/api'
+import { booksApi, compressImage } from '../lib/api'
 import { uploadDraftMedia } from '../lib/media'
 import { mapBook } from '../lib/mappers'
-import { MAX_PHOTOS, MAX_VIDEOS, TOAST_DURATION } from '../lib/constants'
+import { MAX_PHOTOS, MAX_PHOTO_SIZE_MB, MAX_VIDEOS, MAX_VIDEO_SIZE_MB, TOAST_DURATION } from '../lib/constants'
+
+let pendingGeneration: Promise<Book> | undefined
 
 interface AppState {
   books: Book[]
   draftMedia: DraftMedia[]
   ownerName: string
   activeBookId: string | null
-  activePage: number
   toast: string
   loading: boolean
+  processingMedia: boolean
+  generationProgress: number | null
 
   setOwnerName: (name: string) => void
-  addMedia: (files: File[]) => Promise<void>
+  addMedia: (files: File[]) => Promise<string>
   removeMedia: (id: string) => void
+  moveMedia: (id: string, direction: -1 | 1) => void
   updateStory: (id: string, story: string) => void
-  toggleNeedStory: (id: string) => void
   setMediaAudio: (id: string, audio: AudioRecording | null) => void
   clearDraft: () => void
-  generate: () => Promise<Book | undefined>
-  openBook: (id: string) => void
-  loadSharedBook: (slug: string) => Promise<boolean>
-  setActivePage: (page: number) => void
+  generate: () => Promise<Book>
   showToast: (msg: string) => void
-  deleteBook: (id: string) => Promise<void>
   loadBooks: () => Promise<void>
   setBooks: (books: Book[]) => void
-  setSharedBook: (book: Book) => void
-  getActiveBook: () => Book | undefined
 }
 
 export const useStore = create<AppState>()((set, get) => ({
@@ -39,77 +37,75 @@ export const useStore = create<AppState>()((set, get) => ({
   draftMedia: [],
   ownerName: '',
   activeBookId: null,
-  activePage: 0,
   toast: '',
   loading: false,
+  processingMedia: false,
+  generationProgress: null,
 
   setOwnerName: (name) => set({ ownerName: name }),
 
   addMedia: async (files) => {
+    if (get().processingMedia || pendingGeneration) return ''
+    const messages = new Set<string>()
+    set({ processingMedia: true })
     try {
-      const current = get().draftMedia
-      const imageCount = current.filter((m) => m.type === 'image').length
-      const videoCount = current.filter((m) => m.type === 'video').length
-
-      set({ loading: true })
-
-      const newMedia: DraftMedia[] = []
-
       for (const file of files) {
-        const isVideo = file.type.startsWith('video/')
-
-        if (isVideo) {
-          if (videoCount + newMedia.filter((m) => m.type === 'video').length >= MAX_VIDEOS) {
-            get().showToast(`最多只能选择${MAX_VIDEOS}个视频`)
-            continue
-          }
-        } else {
-          if (imageCount + newMedia.filter((m) => m.type === 'image').length >= MAX_PHOTOS) {
-            get().showToast(`最多只能选择${MAX_PHOTOS}张照片`)
-            continue
-          }
+        const kind = file.type.split('/')[0]
+        if (kind !== 'image' && kind !== 'video') {
+          messages.add('请选择照片或视频文件。')
+          continue
         }
-
-        if (isVideo) {
-          // 处理视频
-          const video = await processVideo(file)
-          newMedia.push(video)
-        } else {
-          // 处理图片
-          const image = await processImage(file)
-          newMedia.push(image)
+        const limit = kind === 'image' ? MAX_PHOTOS : MAX_VIDEOS
+        const sizeLimit = kind === 'image' ? MAX_PHOTO_SIZE_MB : MAX_VIDEO_SIZE_MB
+        const label = kind === 'image' ? '照片' : '视频'
+        if (get().draftMedia.filter((item) => item.type === kind).length >= limit) {
+          messages.add(`${label}最多选择 ${limit} ${kind === 'image' ? '张' : '个'}。`)
+          continue
+        }
+        if (file.size > sizeLimit * 1024 * 1024) {
+          messages.add(`单个${label}文件不能超过 ${sizeLimit} MB。`)
+          continue
+        }
+        try {
+          const media = kind === 'image' ? await processImage(file) : await processVideo(file)
+          set((state) => ({ draftMedia: [...state.draftMedia, media] }))
+        } catch {
+          messages.add(`部分${label}无法读取，请试试其他文件。`)
         }
       }
-
-      set({ draftMedia: [...current, ...newMedia], loading: false })
-    } catch (err) {
-      console.error('添加媒体失败:', err)
-      get().showToast('文件读取失败，请重试。')
-      set({ loading: false })
+      return [...messages].join(' ')
+    } finally {
+      set({ processingMedia: false })
     }
   },
 
   removeMedia: (id) => {
     const target = get().draftMedia.find((m) => m.id === id)
-    if (target?.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(target.audioUrl)
+    if (target) revokeDraftMedia(target)
     set((s) => ({
       draftMedia: s.draftMedia.filter((m) => m.id !== id),
     }))
   },
+
+  moveMedia: (id, direction) =>
+    set((state) => {
+      const current = state.draftMedia.findIndex((item) => item.id === id)
+      const next = current + direction
+      if (current < 0 || next < 0 || next >= state.draftMedia.length) return state
+      const draftMedia = [...state.draftMedia]
+      draftMedia[current] = state.draftMedia[next]
+      draftMedia[next] = state.draftMedia[current]
+      return { draftMedia }
+    }),
 
   updateStory: (id, story) =>
     set((s) => ({
       draftMedia: s.draftMedia.map((m) => (m.id === id ? { ...m, story } : m)),
     })),
 
-  toggleNeedStory: (id) =>
-    set((s) => ({
-      draftMedia: s.draftMedia.map((m) =>
-        m.id === id ? { ...m, needStory: !m.needStory, story: !m.needStory ? m.story : '' } : m
-      ),
-    })),
-
-  setMediaAudio: (id, audio) =>
+  setMediaAudio: (id, audio) => {
+    const previousUrl = get().draftMedia.find((media) => media.id === id)?.audioUrl
+    if (previousUrl && previousUrl !== audio?.url) URL.revokeObjectURL(previousUrl)
     set((s) => ({
       draftMedia: s.draftMedia.map((m) =>
         m.id === id
@@ -121,30 +117,31 @@ export const useStore = create<AppState>()((set, get) => ({
             }
           : m
       ),
-    })),
+    }))
+  },
 
   clearDraft: () => {
-    get().draftMedia.forEach((m) => {
-      if (m.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(m.audioUrl)
-    })
+    get().draftMedia.forEach(revokeDraftMedia)
     set({ draftMedia: [], ownerName: '' })
   },
 
-  generate: async () => {
-    const { draftMedia, ownerName } = get()
-    if (draftMedia.length === 0) return undefined
+  generate: () => {
+    if (pendingGeneration) return pendingGeneration
+    const { draftMedia, ownerName, processingMedia } = get()
+    if (draftMedia.length === 0 || !ownerName.trim() || processingMedia) {
+      return Promise.reject(new Error('请先选好照片或视频，并填写纪念册主人的名字。'))
+    }
+    set({ generationProgress: 0 })
 
-    try {
-      set({ loading: true })
-
+    pendingGeneration = (async () => {
       const pages: BookPage[] = []
       for (let i = 0; i < draftMedia.length; i++) {
         const media = draftMedia[i]
         const uploaded = await uploadDraftMedia(media)
-        const text = buildPageText(media.story, i, media.needStory)
+        const text = buildPageText(media.story, i)
 
         pages.push({
-          id: crypto.randomUUID(),
+          id: media.id,
           pageIndex: i + 1,
           mediaUrl: uploaded.url,
           mediaType: media.type,
@@ -154,77 +151,33 @@ export const useStore = create<AppState>()((set, get) => ({
           chapterTitle: text.chapterTitle,
           polishedStory: text.polishedStory,
         })
+        set({ generationProgress: pages.length })
       }
 
       const coverImageUrl = pages[0]?.thumbnailUrl || pages[0]?.mediaUrl || ''
-      const payload = buildBookPayload(ownerName, pages, coverImageUrl)
+      const payload = buildBookPayload(ownerName.trim(), pages, coverImageUrl)
       const res = await booksApi.create(payload)
       const book = mapBook(res.data)
 
-      draftMedia.forEach((m) => {
-        if (m.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(m.audioUrl)
-      })
+      draftMedia.forEach(revokeDraftMedia)
 
       set((s) => ({
         books: [book, ...s.books.filter((item) => item.id !== book.id)],
         activeBookId: book.id,
-        activePage: 0,
         draftMedia: [],
         ownerName: '',
-        loading: false,
       }))
       return book
-    } catch (err) {
-      console.error('生成书籍失败:', err)
-      get().showToast(err instanceof Error ? err.message : '生成失败，请重试。')
-      set({ loading: false })
-      return undefined
-    }
+    })().finally(() => {
+      pendingGeneration = undefined
+      set({ generationProgress: null })
+    })
+    return pendingGeneration
   },
-
-  openBook: (id) => set({ activeBookId: id, activePage: 0 }),
-  loadSharedBook: async (slug) => {
-    const local = get().books.find((item) => item.shareSlug === slug)
-    if (local) {
-      set({ activeBookId: local.id, activePage: 0 })
-      return true
-    }
-
-    try {
-      const res = await booksApi.getBySlug(slug)
-      const book = mapBook(res.data)
-      set((s) => ({
-        books: [book, ...s.books.filter((item) => item.id !== book.id)],
-        activeBookId: book.id,
-        activePage: 0,
-      }))
-      return true
-    } catch (err) {
-      console.error('加载分享书籍失败:', err)
-      return false
-    }
-  },
-  setActivePage: (page) => set({ activePage: page }),
 
   showToast: (msg) => {
     set({ toast: msg })
     setTimeout(() => set({ toast: '' }), TOAST_DURATION)
-  },
-
-  deleteBook: async (id) => {
-    let synced = true
-    try {
-      await booksApi.delete(id)
-    } catch (err) {
-      console.error('云端删除失败:', err)
-      synced = false
-    }
-
-    set((s) => ({
-      books: s.books.filter((b) => b.id !== id),
-      activeBookId: s.activeBookId === id ? null : s.activeBookId,
-    }))
-    get().showToast(synced ? '藏品已删除' : '已从本机删除，云端同步失败')
   },
 
   loadBooks: async () => {
@@ -243,151 +196,90 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
-  setBooks: (books) =>
-    set((s) => {
-      if (!s.activeBookId) return { books }
-      const active = s.books.find((book) => book.id === s.activeBookId)
-      if (!active || books.some((book) => book.id === active.id)) return { books }
-      return { books: [active, ...books] }
-    }),
-
-  setSharedBook: (book) =>
-    set((s) => ({
-      books: [book, ...s.books.filter((item) => item.id !== book.id)],
-      activeBookId: book.id,
-      activePage: 0,
-    })),
-
-  getActiveBook: () => {
-    const { books, activeBookId } = get()
-    return books.find((b) => b.id === activeBookId)
-  },
+  setBooks: (books) => set({ books }),
 }))
 
-// 保存到 localStorage
-useStore.subscribe((state) => {
-  try {
-    localStorage.setItem('oldtime-books', JSON.stringify(state.books))
-  } catch (err) {
-    console.error('本地缓存失败:', err)
+function warnAboutUnsavedDraft(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = true
+}
+
+useStore.subscribe((state, previous) => {
+  const hasDraft = Boolean(state.draftMedia.length || state.ownerName.trim() || state.processingMedia)
+  const hadDraft = Boolean(previous.draftMedia.length || previous.ownerName.trim() || previous.processingMedia)
+  if (hasDraft !== hadDraft) {
+    if (hasDraft) window.addEventListener('beforeunload', warnAboutUnsavedDraft)
+    else window.removeEventListener('beforeunload', warnAboutUnsavedDraft)
+  }
+
+  if (state.books !== previous.books) {
+    try {
+      localStorage.setItem('oldtime-books', JSON.stringify(state.books.filter((book) => !book.isDemo)))
+    } catch (err) {
+      console.error('本地缓存失败:', err)
+    }
   }
 })
 
-// 处理图片
+function revokeDraftMedia(media: DraftMedia) {
+  URL.revokeObjectURL(media.previewUrl)
+  if (media.thumbnailUrl) URL.revokeObjectURL(media.thumbnailUrl)
+  if (media.audioUrl) URL.revokeObjectURL(media.audioUrl)
+}
+
 async function processImage(file: File): Promise<DraftMedia> {
-  const compressed = await compressImage(file, 1200, 0.8)
+  const compressed = await compressImage(file)
   return {
-    id: crypto.randomUUID(),
+    id: uuid(),
     type: 'image',
-    dataUrl: await fileToDataUrl(compressed),
+    previewUrl: URL.createObjectURL(compressed),
     file: compressed,
     story: '',
-    needStory: true,
   }
 }
 
-// 处理视频
-async function processVideo(file: File): Promise<DraftMedia> {
-  const id = crypto.randomUUID()
-  const thumbnail = await generateVideoThumbnail(file)
-
-  return {
-    id,
-    type: 'video',
-    dataUrl: URL.createObjectURL(file),
-    thumbnailUrl: thumbnail,
-    file,
-    thumbnailFile: await dataUrlToFile(thumbnail, `${id}-thumb.jpg`),
-    story: '',
-    needStory: true,
-    duration: await getVideoDuration(file),
-  }
-}
-
-// 生成视频封面
-function generateVideoThumbnail(file: File): Promise<string> {
+function processVideo(file: File): Promise<DraftMedia> {
   return new Promise((resolve, reject) => {
+    const id = uuid()
+    const previewUrl = URL.createObjectURL(file)
     const video = document.createElement('video')
-    video.preload = 'metadata'
+    video.preload = 'auto'
     video.muted = true
     video.playsInline = true
 
+    const fail = () => {
+      URL.revokeObjectURL(previewUrl)
+      reject(new Error('视频加载失败'))
+    }
+    video.onerror = fail
     video.onloadeddata = () => {
-      video.currentTime = 1 // 取第1秒的帧
-    }
-
-    video.onseeked = () => {
+      const { duration, videoWidth, videoHeight } = video
       const canvas = document.createElement('canvas')
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-      const ctx = canvas.getContext('2d')
-      ctx?.drawImage(video, 0, 0)
-      resolve(canvas.toDataURL('image/jpeg', 0.8))
-      URL.revokeObjectURL(video.src)
+      const scale = Math.min(1, 800 / Math.max(videoWidth, videoHeight))
+      canvas.width = Math.max(1, Math.round(videoWidth * scale))
+      canvas.height = Math.max(1, Math.round(videoHeight * scale))
+      const context = canvas.getContext('2d')
+      if (!context || !videoWidth || !videoHeight) return fail()
+      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      video.onloadeddata = null
+      video.onerror = null
+      video.removeAttribute('src')
+      video.load()
+
+      canvas.toBlob((thumbnail) => {
+        if (!thumbnail) return fail()
+        resolve({
+          id,
+          type: 'video',
+          previewUrl,
+          thumbnailUrl: URL.createObjectURL(thumbnail),
+          thumbnailFile: new File([thumbnail], `${id}-thumb.jpg`, { type: 'image/jpeg' }),
+          file,
+          story: '',
+          duration: Number.isFinite(duration) ? duration : undefined,
+        })
+      }, 'image/jpeg', 0.8)
     }
-
-    video.onerror = () => reject(new Error('视频加载失败'))
-    video.src = URL.createObjectURL(file)
+    video.src = previewUrl
   })
-}
-
-// 获取视频时长
-function getVideoDuration(file: File): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement('video')
-    video.preload = 'metadata'
-
-    video.onloadedmetadata = () => {
-      resolve(video.duration)
-      URL.revokeObjectURL(video.src)
-    }
-
-    video.onerror = () => reject(new Error('无法读取视频时长'))
-    video.src = URL.createObjectURL(file)
-  })
-}
-
-// 压缩图片
-function compressImage(file: File, maxWidth: number, quality: number): Promise<File> {
-  return new Promise((resolve, reject) => {
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-    const img = new Image()
-    img.onload = () => {
-      let { width, height } = img
-      if (width > maxWidth) {
-        height = (height * maxWidth) / width
-        width = maxWidth
-      }
-      canvas.width = width
-      canvas.height = height
-      ctx?.drawImage(img, 0, 0, width, height)
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(new File([blob], file.name, { type: 'image/jpeg' }))
-          else reject(new Error('压缩失败'))
-        },
-        'image/jpeg',
-        quality
-      )
-    }
-    img.onerror = () => reject(new Error('图片加载失败'))
-    img.src = URL.createObjectURL(file)
-  })
-}
-
-// 转 DataURL
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
-
-async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
-  const res = await fetch(dataUrl)
-  const blob = await res.blob()
-  return new File([blob], filename, { type: blob.type || 'image/jpeg' })
 }

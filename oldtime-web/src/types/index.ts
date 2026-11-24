@@ -4,7 +4,7 @@ export type MediaType = 'image' | 'video'
 export interface DraftMedia {
   id: string
   type: MediaType
-  dataUrl: string
+  previewUrl: string
   thumbnailUrl?: string // 视频封面
   file?: File
   thumbnailFile?: File
@@ -12,7 +12,6 @@ export interface DraftMedia {
   audioFile?: File
   audioDuration?: number
   story: string
-  needStory: boolean
   duration?: number // 视频时长(秒)
 }
 
@@ -46,4 +45,5 @@ export interface Book {
   shareSlug: string
   createdAt: string
   pages: BookPage[]
+  isDemo?: boolean
 }

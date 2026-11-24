@@ -47,10 +47,10 @@ export function buildBookPayload(
   }
 }
 
-export function buildPageText(story: string, index: number, needStory?: boolean) {
+export function buildPageText(story: string, index: number) {
   return {
-    chapterTitle: createChapterTitle(story, index, needStory),
-    polishedStory: polishStory(story, index, needStory),
+    chapterTitle: createChapterTitle(story, index),
+    polishedStory: story.trim(),
   }
 }
 
@@ -61,35 +61,15 @@ function createTitle(story: string): string {
   return '值得珍藏的一天'
 }
 
-function createChapterTitle(story: string, index: number, needStory?: boolean): string {
+function createChapterTitle(story: string, index: number): string {
   const chapters = ['第一章', '第二章', '第三章', '第四章', '第五章', '第六章']
   const prefix = chapters[index] || `第${index + 1}章`
 
-  if (!needStory) return `${prefix} · 珍藏瞬间`
+  if (!story.trim()) return `${prefix} · 珍藏瞬间`
 
   if (story.includes('战友')) return `${prefix} · 老友重逢`
   if (story.includes('吃饭')) return `${prefix} · 一顿团圆饭`
   if (story.includes('公园')) return `${prefix} · 公园里的笑声`
   if (story.includes('孩子')) return `${prefix} · 家人在身边`
   return `${prefix} · 这一刻`
-}
-
-function polishStory(story: string, index: number, needStory?: boolean): string {
-  const text = story.trim()
-
-  if (!needStory) {
-    const autoStories = [
-      '这一刻，值得被永远记住。',
-      '时光匆匆，但这张照片定格了美好。',
-      '有些瞬间，不需要言语，只需要珍藏。',
-      '岁月流转，回忆永存。',
-      '这一刻的温暖，足以照亮未来的路。',
-      '照片里的笑容，是最好的故事。',
-    ]
-    return autoStories[index % autoStories.length]
-  }
-
-  if (!text) return `这张照片留下了第 ${index + 1} 段旧时光。那一刻很安静，也很值得被好好珍藏。`
-  if (text.length > 90) return `${text.slice(0, 88)}……这段记忆，被郑重收入旧时光。`
-  return `${text} 这一天的笑声和心情，都被好好珍藏了下来。`
 }

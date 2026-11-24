@@ -5,6 +5,7 @@ export const MAX_AUDIO_SECONDS = 30
 
 export function useAudioRecorder(onComplete?: (recording: AudioRecording) => void) {
   const [recording, setRecording] = useState(false)
+  const [requesting, setRequesting] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
 
@@ -15,6 +16,7 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
   const secondsRef = useRef(0)
   const completeRef = useRef(onComplete)
   const unmountedRef = useRef(false)
+  const requestingRef = useRef(false)
 
   useEffect(() => {
     completeRef.current = onComplete
@@ -38,6 +40,7 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
   }, [])
 
   const start = useCallback(async () => {
+    if (requestingRef.current || recorderRef.current) return false
     setError('')
 
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -45,8 +48,14 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
       return false
     }
 
+    requestingRef.current = true
+    setRequesting(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (unmountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return false
+      }
       streamRef.current = stream
 
       const mimeType = [
@@ -65,19 +74,20 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
         if (event.data.size > 0) chunksRef.current.push(event.data)
       }
       recorder.onstop = () => {
+        if (unmountedRef.current) return
         const duration = secondsRef.current
         const type = recorder.mimeType || 'audio/webm'
         const blob = new Blob(chunksRef.current, { type })
         const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'
-        const file = new File([blob], `story-${Date.now()}.${ext}`, { type })
-        const url = URL.createObjectURL(blob)
-
         cleanup()
         setRecording(false)
 
-        if (!unmountedRef.current) {
-          completeRef.current?.({ file, url, duration })
+        if (!blob.size) {
+          setError('没有录到声音，请再试一次。')
+          return
         }
+        const file = new File([blob], `story-${Date.now()}.${ext}`, { type })
+        completeRef.current?.({ file, url: URL.createObjectURL(blob), duration })
       }
 
       recorderRef.current = recorder
@@ -94,11 +104,15 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
 
       return true
     } catch (err) {
+      if (unmountedRef.current) return false
       console.error('录音失败:', err)
       cleanup()
       setRecording(false)
       setError('无法使用麦克风，请检查浏览器权限。')
       return false
+    } finally {
+      requestingRef.current = false
+      if (!unmountedRef.current) setRequesting(false)
     }
   }, [cleanup, stop])
 
@@ -112,5 +126,5 @@ export function useAudioRecorder(onComplete?: (recording: AudioRecording) => voi
     }
   }, [cleanup])
 
-  return { recording, seconds, error, start, stop }
+  return { recording, requesting, seconds, error, start, stop }
 }

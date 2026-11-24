@@ -2,7 +2,7 @@
 
 > 本文回答：**现在的代码是什么样、有哪些问题、参考了谁、技术上准备怎么改。**  
 > 本文以当前代码实现为准；[PRODUCT.md](PRODUCT.md) 是原始目标，不代表已经实现，差异见第 3.1 节。  
-> 产品目标见 [WEB_STRATEGY.md](WEB_STRATEGY.md)。
+> 产品目标见 [WEB_STRATEGY.md](WEB_STRATEGY.md)，视觉规范见 [DESIGN.md](DESIGN.md)。
 
 ---
 
@@ -11,8 +11,9 @@
 ```
 D:\My_APP
 ├── oldtime-web/                 Web 主应用（唯一开发的端）
-│   ├── src/                     React 前端，约 2000 行
-│   │   ├── components/pages/    9 个页面文件（含 Icons 和未使用的 BookList）
+│   ├── src/                     React 前端
+│   │   ├── components/pages/    7 个页面文件（Home、Create、Stories、Generating、Reader、Share、Collaborate）
+│   │   ├── components/books/    纪念册编辑、回收站
 │   │   ├── components/story/    StoryCard（录音 + 文字）
 │   │   ├── components/ui/       Button、Card、Modal、Toast 等
 │   │   ├── hooks/useStore.ts    Zustand 单一 store
@@ -33,13 +34,12 @@ D:\My_APP
 │   │   └── tests/api.test.js    Node test API 测试
 │   ├── public/                  PWA 壳（manifest、sw.js、图标）
 │   └── package.json             前端 + 服务端依赖已合并
-├── design/                      视觉设计稿与规范（只读）
-├── docs/                        产品目标、原始方案、本文档
+├── docs/                        产品目标、原始方案、技术现状、视觉规范
 ├── AGENTS.md                    Web-only 工程约定
 └── README.md                    仓库首页
 ```
 
-- 前端：React 19 + Vite 8 + TypeScript 6 + Tailwind 3 + Zustand 5 + TanStack Query 5 + React Router 7 + Framer Motion
+- 前端：React 19 + Vite 8 + TypeScript 6 + Tailwind 3 + Zustand 5 + TanStack Query 5 + React Router 7 + Framer Motion + lucide-react + qrcode-generator
 - 后端：Express 5 + better-sqlite3 + Sharp + Multer + Zod
 - 数据：SQLite（`server/data/oldtime.db`）+ 本地文件（`server/uploads`）+ `assets` 资产表
 - 数据归属：匿名 `oldtime_owner` cookie，或 `X-Owner-Id` 请求头
@@ -52,8 +52,8 @@ D:\My_APP
 
 ```
 浏览器
-├── 路由：React Router HashRouter（#/home、#/share/:slug、#/help/:draftId）
-├── 服务端状态：TanStack Query（书籍列表、分享书籍）
+├── 路由：React Router HashRouter（#/home、#/reader/:bookId、#/share/:slug、#/help/:draftId）
+├── 服务端状态：TanStack Query（书架、个人阅读、公开阅读、回收站、协作草稿）
 ├── 客户端状态：Zustand（draftMedia、activeBookId、toast）
 ├── 兜底缓存：localStorage["oldtime-books"]
 ├── /api/upload        -> Sharp 压缩 + 缩略图 + assets 登记
@@ -72,32 +72,34 @@ D:\My_APP
 - `npm run server` 可启动，上传/建书/按 slug 查询/列表/删除已实测
 - owner 隔离、随机分享 token、assets 级联清理已由 API 测试覆盖
 
+开发环境中 Vite 将 `/api` 和 `/uploads` 都代理到 Express，用于让上传后的相对路径可以直接在浏览器里读取。
+
 ## 3. 功能现状
 
 | 能力 | 状态 |
 |---|---|
-| 选照片/视频、上传、缩略图 | 可用 |
-| 文字讲故事 | 可用，只有文字输入 |
-| 语音讲述 / 原声回放 | 可用；点击开始/结束，每页最多 30 秒，阅读页可播放 |
-| 规则生成标题/章节/润色 | 可用（非 AI） |
-| 阅读（封面/内页/证书） | 可用；页面支持图片和视频，2D 滑动 |
-| 分享（按 token 从服务端加载） | 可用；随机 `share_token`，兼容旧 `share_slug` |
-| 收藏馆 | 可用，TanStack Query 从服务端加载，按 owner 隔离 |
-| 协作编辑 | 半成品，无实时状态、无通知；已有 7 天过期和状态机 |
+| 选照片/视频、上传、缩略图 | 可调整顺序，首项生成封面；无效文件单独提示，成册按上传进度反馈并可重试 |
+| 文字讲故事 | 每页可选填，正文保留完整文字和换行 |
+| 语音讲述 / 原声回放 | 每页最多录 30 秒，上传后可在阅读页播放 |
+| 规则生成标题和章节 | 由 `src/lib/generator.ts` 处理（非 AI） |
+| 阅读（封面/内页/证书） | 目录、照片、视频、原声、大字模式、触控与方向键翻页 |
+| 分享（按 token 从服务端加载） | 链接、二维码、支持设备上的系统分享；公开阅读和书架编辑使用独立路由与缓存，兼容旧 `share_slug` |
+| 书架与成书后编辑 | 搜索书名或姓名；书主可修改书名、从内页选封面、改章节标题和文字 |
+| 协作编辑 | 可直接复制邀请链接，家人能先保存再成册；7 天有效，支持回访查看完成状态。邀请只携带照片与文字，实时状态和通知仍待实现 |
 | 账号/数据归属 | 匿名 owner cookie / `X-Owner-Id`；书籍按 owner 隔离；旧数据 `owner_id NULL` 兼容 |
 | 媒体资产 | 上传登记 `assets`；删除书籍为软删除，维护脚本到期清理资产行和文件 |
-| 软删除 | `books.deleted_at`；列表/详情/分享均过滤；`npm run maintenance` 彻底清理 |
+| 软删除和恢复 | 书主可从回收站恢复；原分享链接同步恢复，`npm run maintenance` 到期彻底清理 |
 | 草稿过期/状态机 | 7 天过期；`pending` / `completed` / `expired`；完成或过期后不能编辑 |
 | 旧书归属迁移 | `POST /api/books/claim-legacy` + `npm run db:claim-legacy` |
 | 孤儿资产清理 | `npm run assets:cleanup -- --days=7`；`npm run maintenance` 一并处理 |
 | 请求校验 | Zod（`server/middleware/validate.js`），统一 400 + `details` |
 | OpenAPI 契约 | `GET /api/openapi.json`，定义在 `server/openapi.js` |
 | 数据库迁移 | 版本化迁移，`user_version = 4` |
-| API 测试 | `server/tests/api.test.js`，10 组通过 |
+| 测试 | `server/tests/api.test.js`，覆盖书籍编辑、恢复、归属、录音和完整故事 |
 | CI | GitHub Actions：lint + test + build |
-| 离线草稿 | 缺失 |
+| 草稿续作 | 同一标签页内可回到制作，刷新或关闭前提示；持久化离线草稿待实现 |
 | 真 PWA（安装/离线/分享目标/推送） | 缺失；只有壳，且 manifest 引用的 PNG 图标不存在 |
-| PDF / 打印导出 | 缺失 |
+| PDF / 打印导出 | 阅读页可调起浏览器打印，包含封面、各篇和证书；录音与视频在电子书中播放 |
 | 主题 / BGM / 会员 | 缺失 |
 
 ### 3.1 与原始产品方案的差异
@@ -108,11 +110,11 @@ D:\My_APP
 |---|---|---|
 | 按住说话、原声回放 | 已实现录音/回放（点击开始/结束，30 秒上限） | 按住手势和转写未做 |
 | AI 提取章节标题 / 润色 | `src/lib/generator.ts` 关键词规则 | 按“不接 AI”原则，保持规则生成 |
-| 3D 翻页、BGM、15 秒视频 | 未实现 | 目标能力，不宣称已完成 |
+| 3D 翻页、BGM、15 秒视频 | 目录与轻量翻页动效，支持用户上传视频；BGM 待实现 | 保持便于连续阅读的纸张排版 |
 | 3 套馆藏主题 | 只有 `years_gold` | 待做 |
 | 每本最多 12 张照片 | `MAX_PHOTOS = 12` | 已一致 |
 | 视频支持 | 支持照片/视频上传与播放，`MAX_VIDEOS = 10` | 超出原方案范围，保留 |
-| 亲子协作 | 草稿 API + 协作页，无实时/通知 | 半成品 |
+| 亲子协作 | 邀请链接、分次保存与成册、完成状态 | 实时协作和通知待实现 |
 | 分享 | 服务端随机 token 加载，兼容旧 slug | 已实现 |
 | 登录/账号 | 匿名 owner cookie；演示验证码接口已移除 | 按“无登录”处理 |
 | 留言/点赞 | 未实现 | 目标能力，不宣称已完成 |
@@ -141,13 +143,14 @@ D:\My_APP
 |---|---|
 | API 契约不统一 | snake_case 直接透出；已有 OpenAPI + Zod 请求校验，响应仍是 snake_case |
 | 无类型边界 | 请求边界已用 Zod；前端仍有 `any` |
-| 无 E2E 测试 | API 10 组测试已补（`npm test`）；GitHub Actions 已跑 lint/test/build；没有浏览器端 E2E |
+| 浏览器 E2E 尚未接入 CI | GitHub Actions 跑 lint、test、build；改版流程在桌面和手机视口单独验证 |
 | PWA 不完整 | 只缓存 `/` 和 `/index.html` |
 | PWA 图标缺失 | manifest 引用 `/icons/icon-192.png`、`/icons/icon-512.png`，实际只有 `icon-512.svg` |
-| 未使用组件 | `components/pages/BookList.tsx` 没有被任何页面引用 |
-| 适老化不足 | 正文字号、触控热区低于方案要求 |
+| 适老化不足 | 已改善：暖米白高对比配色 + 衬线标题，关键触控区 ≥56px，普通控件 ≥44px，正文 16-19px；仍需逐页验收 |
 
 ## 5. 高星项目研究
+
+这次改版参考了 Immich 的封面书架、公开链接和私有管理入口，以及 Remento 将每段原声和对应故事放在一起的阅读方式。Artifact Uprising 的封面与校样流程为书封和打印提供了参考。[Immich GitHub](https://github.com/immich-app/immich) · [Immich 分享文档](https://docs.immich.app/features/sharing/) · [Remento](https://www.remento.co/how-it-works) · [Artifact Uprising](https://www.artifactuprising.com/diy/whats-new-editor)
 
 检索日期：2026-11-18，star 数为约数。方法：读 `package.json` 和根目录结构，不只看描述。
 
@@ -200,7 +203,7 @@ D:\My_APP
 
 1. **模块边界**：后端 `routes/` 只做参数和响应，`services/` 放业务，`middleware/` 放 owner/validate，脚本在 `scripts/`。
 2. **数据库迁移**：版本化迁移到 v4，测试断言 `user_version`。
-3. **测试与 CI**：API 10 组测试；GitHub Actions 跑 lint/test/build。
+3. **测试与 CI**：API 测试和规则生成回归测试；GitHub Actions 跑 lint/test/build。
 4. **数据归属与分享安全**：owner 隔离 + 随机 `share_token`。
 5. **媒体资产模型**：`assets` 表 + 软删除 + `maintenance` 脚本。
 6. **服务端状态与路由**：TanStack Query + React Router。
@@ -216,7 +219,7 @@ D:\My_APP
 优先级：
 
 - **P1**：离线草稿、PWA 完整化、维护任务定时化。
-- **P2**：实时协作、PDF 导出、更多主题。
+- **P2**：实时协作、更多主题。
 
 结论：**保留现有技术栈，把“原型架构”升级成“产品架构”**。地基（模块、迁移、测试、数据归属、资产模型、路由与查询）已经补完，接下来是离线、PWA 和协作。
 
@@ -287,7 +290,7 @@ assets(id, owner_id, book_id, kind, url, thumbnail_url,
        mime_type, size, original_name, created_at)
 ```
 
-未落地：`asset_id` 外键、owner 独立表、回收站恢复接口。
+未落地：`asset_id` 外键、owner 独立表。
 
 ### API
 
@@ -300,9 +303,11 @@ POST   /api/upload/video
 POST   /api/upload/audio
 POST   /api/books
 GET    /api/books
+GET    /api/books/trash
 GET    /api/books/:id
 PATCH  /api/books/:id
 DELETE /api/books/:id
+POST   /api/books/:id/restore
 GET    /api/books/slug/:slug
 POST   /api/books/claim-legacy
 POST   /api/drafts
@@ -329,22 +334,21 @@ GET    /api/openapi.json
 - 孤儿资产清理脚本
 - 草稿过期和状态机
 - OpenAPI 契约
-- API 测试（`npm test`，10 组）
+- API 和成册规则测试（`npm test`）
 - React Router + TanStack Query
-- 软删除 + `maintenance` 脚本
+- 软删除、恢复与 `maintenance` 脚本
+- 语音讲述、原声回放与浏览器打印
 - Zod 请求校验
 - GitHub Actions CI
 
 ### Phase 1：创新 MVP
 
-- 语音讲述 + 回放
 - 离线草稿 + 上传队列
 - PWA 安装 + 离线阅读
 
 ### Phase 2：体验
 
 - View Transitions 翻书
-- PDF 导出
 - 语音引导
 - 三套主题
 

@@ -21,6 +21,14 @@ const bookSchema = z.object({
   pages: z.array(pageSchema).optional(),
 })
 
+const bookPatchSchema = bookSchema.omit({ ownerName: true, pages: true }).partial().extend({
+  pages: z.array(z.object({
+    id: z.string().min(1),
+    chapterTitle: z.string().trim().min(1).max(50).optional(),
+    story: z.string().trim().max(500).optional(),
+  }).refine((page) => page.chapterTitle !== undefined || page.story !== undefined)).min(1).optional(),
+})
+
 const draftSchema = z.object({
   ownerName: z.string().trim().min(1, 'ownerName 是必填字段'),
   photos: z
@@ -52,6 +60,13 @@ function respondInvalid(res, error) {
 
 export function validateBook(req, res, next) {
   const result = bookSchema.safeParse(req.body)
+  if (!result.success) return respondInvalid(res, result.error)
+  req.body = result.data
+  next()
+}
+
+export function validateBookPatch(req, res, next) {
+  const result = bookPatchSchema.safeParse(req.body)
   if (!result.success) return respondInvalid(res, result.error)
   req.body = result.data
   next()

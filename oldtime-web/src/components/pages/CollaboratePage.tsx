@@ -1,194 +1,95 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { BookOpen, CheckCircle2 } from 'lucide-react'
 import { PageContainer } from '../layout/PageContainer'
 import { TopBar } from '../layout/TopBar'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
 import { ErrorState } from '../ui/ErrorState'
 import { draftsApi } from '../../lib/api'
 import { MAX_STORY_LENGTH } from '../../lib/constants'
 
-interface DraftPhoto {
-  id: string
-  image_url: string
-  story: string
-}
-
 interface Draft {
   id: string
   owner_name: string
-  status: string
-  photos: DraftPhoto[]
+  status: 'pending' | 'completed' | 'expired'
+  photos: Array<{ id: string; image_url: string; story: string }>
+}
+
+function CollaborationEditor({ draft }: { draft: Draft }) {
+  const queryClient = useQueryClient()
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState(false)
+  const dirty = Object.keys(edits).length > 0
+  const changed = draft.photos.map((photo) => ({ ...photo, story: edits[photo.id] ?? photo.story ?? '' }))
+  const written = changed.filter((photo) => photo.story.trim()).length
+
+  useEffect(() => {
+    if (!dirty) return
+    const confirm = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', confirm)
+    return () => window.removeEventListener('beforeunload', confirm)
+  }, [dirty])
+
+  const submit = useMutation({
+    mutationFn: async (complete: boolean) => {
+      for (const [id, story] of Object.entries(edits)) await draftsApi.updateStory(draft.id, id, story)
+      if (complete) await draftsApi.complete(draft.id)
+      return { ...draft, status: complete ? 'completed' as const : draft.status, photos: changed }
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['draft', draft.id], updated)
+      setEdits({})
+      setSaved(true)
+    },
+  })
+
+  return (
+    <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-10 sm:px-10" aria-labelledby="collaborate-title">
+      <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">帮 {draft.owner_name} 写故事</h1>
+      <p className="mt-3 text-lg text-ink-soft">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
+      <ol className="mt-7 space-y-4">
+        {changed.map((photo, index) => (
+          <li className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr]" key={photo.id}>
+            <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[4/3] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" />
+            <div className="p-5 sm:p-6">
+              <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-moss">第 {index + 1} 张照片</label>
+              <textarea id={`story-${photo.id}`} value={photo.story} maxLength={MAX_STORY_LENGTH} onChange={(event) => { const value = event.target.value; setEdits((items) => ({ ...items, [photo.id]: value })); setSaved(false); submit.reset() }} disabled={submit.isPending} className="input mt-3 min-h-32" placeholder="照片里是谁？那天发生了什么？" />
+              <p className="mt-1 text-right text-base text-ink-soft">{photo.story.length} / {MAX_STORY_LENGTH}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
+        <p className="text-ink-soft" role="status">已写 {written} / {draft.photos.length} 张{saved && ' · 已保存'}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" size="lg" disabled={!dirty || submit.isPending} loading={submit.isPending && submit.variables === false} onClick={() => submit.mutate(false)}>先保存</Button>
+          <Button size="lg" disabled={submit.isPending} loading={submit.isPending && submit.variables === true} icon={<BookOpen size={19} />} onClick={() => submit.mutate(true)}>完成并成书</Button>
+        </div>
+        {submit.isError && <p role="alert" className="basis-full text-danger">{submit.error.message}，可以重新尝试。</p>}
+      </div>
+    </section>
+  )
 }
 
 export function CollaboratePage() {
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [completing, setCompleting] = useState(false)
-  const [completed, setCompleted] = useState(false)
-
-  const { draftId } = useParams<{ draftId: string }>()
-
-  useEffect(() => {
-    if (!draftId) {
-      setError('链接无效，请让父母重新发送。')
-      setLoading(false)
-      return
-    }
-
-    loadDraft(draftId)
-  }, [draftId])
-
-  const loadDraft = async (id: string) => {
-    try {
-      setLoading(true)
-      const res = await draftsApi.get(id)
-      setDraft(res.data)
-    } catch (err: any) {
-      setError(err.message || '加载失败，请让父母重新发送链接。')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleStoryChange = (photoId: string, story: string) => {
-    setDraft((current) => current ? {
-      ...current,
-      photos: current.photos.map((photo) => photo.id === photoId ? { ...photo, story } : photo),
-    } : current)
-  }
-
-  const handleSaveStory = async (photoId: string, story: string) => {
-    if (!draftId) return
-
-    try {
-      await draftsApi.updateStory(draftId, photoId, story)
-    } catch (err: any) {
-      alert('保存失败：' + (err.message || '请重试'))
-    }
-  }
-
-  const handleComplete = async () => {
-    if (!draftId || !draft) return
-
-    try {
-      setCompleting(true)
-      await Promise.all(draft.photos.map((photo) => draftsApi.updateStory(draftId, photo.id, photo.story)))
-      await draftsApi.complete(draftId)
-      setCompleted(true)
-    } catch (err: any) {
-      alert('完成失败：' + (err.message || '请重试'))
-    } finally {
-      setCompleting(false)
-    }
-  }
-
-  if (loading) {
-    return (
-      <PageContainer>
-        <TopBar title="帮忙编辑" />
-        <div className="px-4 py-8 space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-48 skeleton rounded-[12px]" />
-          ))}
-        </div>
-      </PageContainer>
-    )
-  }
-
-  if (error) {
-    return (
-      <PageContainer>
-        <TopBar title="帮忙编辑" />
-        <ErrorState title="无法加载" message={error} onRetry={() => draftId && loadDraft(draftId)} />
-      </PageContainer>
-    )
-  }
-
-  if (completed) {
-    return (
-      <PageContainer>
-        <TopBar title="帮忙编辑" />
-        <div className="px-4 py-16 flex flex-col items-center justify-center text-center">
-          <div className="w-20 h-20 rounded-full bg-[#F6FFED] flex items-center justify-center mb-6">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#52C41A" strokeWidth="2">
-              <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-          </div>
-          <h2 className="text-[20px] font-semibold text-[#1A1A1A] mb-2">编辑完成！</h2>
-          <p className="text-[14px] text-[#666] mb-8">纪念册已生成，父母可以在"我的收藏馆"中查看。</p>
-        </div>
-      </PageContainer>
-    )
-  }
-
-  if (!draft) return null
+  const { draftId = '' } = useParams()
+  const draft = useQuery<Draft>({ queryKey: ['draft', draftId], queryFn: async () => (await draftsApi.get(draftId)).data, retry: false })
 
   return (
-    <PageContainer>
-      <TopBar title={`帮忙编辑 · ${draft.owner_name}的纪念册`} />
-
-      <div className="px-4 py-4 space-y-4">
-        {/* 说明 */}
-        <div className="flex items-start gap-3 p-3 bg-[#E6F7FF] rounded-[8px]">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1890FF" strokeWidth="2" className="mt-0.5 flex-shrink-0">
-            <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
-          </svg>
-          <p className="text-[13px] text-[#1890FF]">
-            请帮{draft.owner_name}为每张照片写一句话，完成后点击底部按钮。
-          </p>
-        </div>
-
-        {/* 照片列表 */}
-        {draft.photos.map((photo, index) => (
-          <motion.div
-            key={photo.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-          >
-            <Card className="overflow-hidden">
-              <img
-                src={photo.image_url}
-                alt={`照片 ${index + 1}`}
-                className="w-full h-[200px] object-cover"
-              />
-              <div className="p-4">
-                <p className="text-[13px] text-[#666] mb-3">
-                  第 {index + 1} 张照片，请帮写一句话：
-                </p>
-                <textarea
-                  value={photo.story}
-                  onChange={(e) => handleStoryChange(photo.id, e.target.value)}
-                  onBlur={(e) => void handleSaveStory(photo.id, e.target.value)}
-                  placeholder="例如：这是我和老战友在公园重逢，那天聊了很多年轻时候的事。"
-                  className="input min-h-[100px] resize-none"
-                  maxLength={MAX_STORY_LENGTH}
-                />
-                <p className="text-[12px] text-[#999] mt-1 text-right">
-                  {photo.story.length}/{MAX_STORY_LENGTH}
-                </p>
-              </div>
-            </Card>
-          </motion.div>
-        ))}
-
-        {/* 完成按钮 */}
-        <div className="sticky bottom-0 left-0 right-0 p-4 bg-white border-t border-[#E8E8E8] -mx-4 -mb-4">
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            loading={completing}
-            onClick={handleComplete}
-          >
-            完成编辑，生成纪念册
-          </Button>
-        </div>
-      </div>
+    <PageContainer noBottomPadding>
+      <TopBar title="家人协作" />
+      {draft.isPending && <p role="status" className="mx-auto p-12 text-moss">正在打开协作草稿…</p>}
+      {draft.isError && <ErrorState title="无法打开协作草稿" message={draft.error.message} onRetry={() => void draft.refetch()} />}
+      {draft.data?.status === 'pending' && <CollaborationEditor key={draftId} draft={draft.data} />}
+      {draft.data?.status === 'expired' && <ErrorState title="协作链接已过期" message="请家人重新发送一份邀请。" />}
+      {draft.data?.status === 'completed' && (
+        <section className="mx-auto grid max-w-lg justify-items-center gap-4 px-5 py-16 text-center">
+          <CheckCircle2 size={46} className="text-moss" strokeWidth={1.5} />
+          <h1 className="font-serif text-4xl font-semibold">纪念册已做好</h1>
+          <p className="text-lg text-ink-soft">发出邀请的家人可以在原来的设备上打开「我的书架」，翻阅这本纪念册。</p>
+        </section>
+      )}
     </PageContainer>
   )
 }

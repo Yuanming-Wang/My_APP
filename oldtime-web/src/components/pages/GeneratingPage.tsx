@@ -1,124 +1,90 @@
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, BookOpen, CircleAlert, RotateCcw } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
-import { ErrorState } from '../ui/ErrorState'
-import { TEXTS, ROUTES, GENERATING_PHASE_DURATION } from '../../lib/constants'
+import { Button } from '../ui/Button'
+import { PageContainer } from '../layout/PageContainer'
+import { StepRail } from '../layout/StepRail'
+import { TopBar } from '../layout/TopBar'
+import { ROUTES, TEXTS } from '../../lib/constants'
+import type { Book } from '../../types'
 
-const phases = [
-  { label: TEXTS.COLLECTING, icon: '📷' },
-  { label: TEXTS.POLISHING, icon: '✍️' },
-  { label: TEXTS.GENERATING, icon: '🎨' },
-  { label: TEXTS.COMPLETE, icon: '✨' },
-]
-
-export function GeneratingPage({ onNavigate }: { onNavigate: (v: string) => void }) {
+export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, bookId?: string) => void }) {
   const draftMedia = useStore((s) => s.draftMedia)
+  const ownerName = useStore((s) => s.ownerName)
   const generate = useStore((s) => s.generate)
-  const [phase, setPhase] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  const progress = useStore((s) => s.generationProgress) ?? 0
+  const queryClient = useQueryClient()
+  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = []
-
-    // Phase 1-3
-    for (let i = 1; i <= 3; i++) {
-      timers.push(setTimeout(() => setPhase(i), i * GENERATING_PHASE_DURATION))
-    }
-
-    // 生成并跳转
-    timers.push(setTimeout(() => {
-      try {
-        if (draftMedia.length === 0) {
-          setError('没有选择文件，请返回重试。')
-          return
-        }
-        void generate().then((book) => {
-          if (book) onNavigate(ROUTES.READER)
-          else setError(TEXTS.GENERATE_FAILED)
-        })
-      } catch (err) {
-        console.error('生成失败:', err)
-        setError(TEXTS.GENERATE_FAILED)
-      }
-    }, 3 * GENERATING_PHASE_DURATION + 500))
-
-    return () => timers.forEach(clearTimeout)
-  }, [draftMedia.length, generate, onNavigate])
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-[#1A1A1A] flex items-center justify-center">
-        <ErrorState
-          title="生成失败"
-          message={error}
-          onRetry={() => onNavigate(ROUTES.HOME)}
-        />
-      </div>
+    let active = true
+    void generate().then(
+      (book) => {
+        if (!active) return
+        queryClient.setQueryData(['owned-book', book.id], book)
+        queryClient.setQueryData<Book[]>(['books'], (books) => books && [book, ...books.filter((item) => item.id !== book.id)])
+        onNavigate(ROUTES.READER, book.id)
+      },
+      (err: unknown) => { if (active) setError(err instanceof Error ? err.message : TEXTS.GENERATE_FAILED) },
     )
-  }
+    return () => { active = false }
+  }, [attempt, generate, onNavigate, queryClient])
+
+  const cover = draftMedia[0]
+  const coverUrl = cover?.thumbnailUrl || cover?.previewUrl
+  const hasDraft = Boolean(cover && ownerName.trim())
+  const allUploaded = hasDraft && progress === draftMedia.length
 
   return (
-    <div className="min-h-screen bg-[#1A1A1A] flex flex-col items-center justify-center px-6">
-      {/* 书页动画 */}
-      <motion.div
-        className="relative w-[140px] h-[180px] mb-10"
-        style={{ perspective: 800 }}
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.5 }}
-      >
-        <motion.div
-          className="w-full h-full rounded-[4px_12px_12px_4px] flex items-center justify-center"
-          style={{
-            background: 'linear-gradient(145deg, #3d1a00, #6C2F00)',
-            border: '1px solid rgba(212,175,55,0.3)',
-          }}
-          animate={phase >= 2 ? { rotateY: [-5, 5, -5] } : {}}
-          transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <span className="text-[#D4AF37] text-2xl font-serif">旧时光</span>
-        </motion.div>
-      </motion.div>
+    <PageContainer noBottomPadding>
+      <TopBar title="制作纪念册" />
+      <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-10 sm:pt-10">
+        <StepRail current={3} />
 
-      {/* 阶段指示 */}
-      <div className="space-y-3 mb-8">
-        {phases.map((p, i) => (
-          <motion.div
-            key={i}
-            className="flex items-center gap-3"
-            initial={{ opacity: 0, x: -10 }}
-            animate={{
-              opacity: phase >= i ? 1 : 0.3,
-              x: phase >= i ? 0 : -10,
-            }}
-            transition={{ duration: 0.3 }}
-          >
-            <span className="text-lg">{p.icon}</span>
-            <span className={`text-[15px] ${phase === i ? 'text-white' : 'text-white/50'}`}>
-              {p.label}
-            </span>
-            {phase > i && (
-              <motion.span
-                className="text-[#D4AF37] text-sm"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-              >
-                ✓
-              </motion.span>
+        <div className="mt-9 grid items-center gap-8 rounded-[28px] border border-line bg-surface p-5 sm:p-10 lg:mt-12 lg:grid-cols-[0.85fr_1fr] lg:gap-16 lg:p-12">
+          <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px] lg:min-h-[400px]">
+            <div className="relative w-full max-w-[200px] rounded-r-xl border-l-8 border-black/15 bg-moss px-4 pb-5 pt-4 text-surface shadow-book sm:max-w-[224px] sm:px-5 sm:pb-7">
+              <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-sm bg-surface/10">
+                {coverUrl ? <img src={coverUrl} alt="封面照片" className="size-full object-cover" /> : <BookOpen size={34} strokeWidth={1.3} aria-hidden="true" />}
+              </div>
+              <p className="mt-4 break-words font-serif text-lg leading-snug sm:text-xl">{ownerName.trim() || '我的'}纪念册</p>
+            </div>
+          </div>
+
+          <div>
+            {error ? (
+              <div role="alert">
+                <CircleAlert size={29} className="mb-4 text-danger" aria-hidden="true" />
+                <h1 className="font-serif text-3xl leading-tight text-ink sm:text-4xl">暂时未能装订</h1>
+                <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">{error}</p>
+                {hasDraft && <p className="mt-2 text-base text-ink-soft">草稿还在这个页面中，可以重新装订。</p>}
+
+                <div className="mt-7 flex flex-wrap gap-3">
+                  {hasDraft && (
+                    <Button size="lg" icon={<RotateCcw size={17} />} onClick={() => { setError(''); setAttempt((value) => value + 1) }}>
+                      重新装订
+                    </Button>
+                  )}
+                  <Button size="lg" variant={hasDraft ? 'secondary' : 'primary'} icon={<ArrowLeft size={17} />} onClick={() => onNavigate(hasDraft ? ROUTES.STORIES : ROUTES.CREATE)}>
+                    {hasDraft ? '返回故事' : '返回选照片'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h1 className="font-serif text-3xl leading-tight text-ink sm:text-5xl">正在装订纪念册</h1>
+                <p role="status" className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">
+                  {allUploaded ? '照片、视频与录音已上传，正在保存纪念册。' : `已上传 ${progress} / ${draftMedia.length} 页的内容`}
+                </p>
+                <progress aria-label="页面上传进度" className="mt-5 h-3 w-full overflow-hidden rounded-full bg-soft accent-moss [&::-moz-progress-bar]:bg-moss [&::-webkit-progress-bar]:bg-soft [&::-webkit-progress-value]:bg-moss" max={Math.max(1, draftMedia.length)} value={progress} />
+                <p className="mt-3 text-base leading-relaxed text-ink-soft">请保持页面打开，完成后会自动打开纪念册。</p>
+              </div>
             )}
-          </motion.div>
-        ))}
+          </div>
+        </div>
       </div>
-
-      {/* 进度条 */}
-      <div className="w-48 h-1 bg-white/10 rounded-full overflow-hidden">
-        <motion.div
-          className="h-full bg-gradient-to-r from-[#8B4513] to-[#D4AF37] rounded-full"
-          initial={{ width: '0%' }}
-          animate={{ width: `${(phase + 1) * 25}%` }}
-          transition={{ duration: 0.5 }}
-        />
-      </div>
-    </div>
+    </PageContainer>
   )
 }

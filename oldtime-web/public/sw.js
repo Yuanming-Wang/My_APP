@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oldtime-v1'
+const CACHE_NAME = 'oldtime-v5'
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.url.includes('/api/')) return
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: event.request.mode === 'navigate' ? 'no-store' : 'default' })
       .then((response) => {
         // 缓存成功的响应
         if (response.ok) {

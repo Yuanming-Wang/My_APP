@@ -9,21 +9,36 @@ interface CardProps {
   onClick?: () => void
 }
 
-export function Card({ children, className, style, elevated = false, onClick }: CardProps) {
+export function Card({
+  children,
+  className,
+  style,
+  elevated = false,
+  onClick,
+}: CardProps) {
   return (
     <div
       className={cn(
-        'bg-white rounded-[12px] overflow-hidden',
-        elevated
-          ? 'border border-[#F0F0F0] shadow-sm'
-          : 'border border-[#E8E8E8]',
-        onClick && 'cursor-pointer transition-all duration-150 hover:border-[#D0D0D0] active:scale-[0.99]',
+        'rounded-2xl overflow-hidden transition-all duration-200 border border-line bg-surface',
+        elevated ? 'shadow-card' : '',
+        onClick &&
+          'cursor-pointer hover:border-line-strong hover:shadow-lift hover:-translate-y-0.5 active:translate-y-0',
         className
       )}
       style={style}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onClick()
+              }
+            }
+          : undefined
+      }
     >
       {children}
     </div>
@@ -38,10 +53,10 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, subtitle, action }: CardHeaderProps) {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
+    <div className="flex items-center justify-between px-5 py-4 border-b border-line">
       <div>
-        <h3 className="text-[16px] font-medium text-[#1A1A1A]">{title}</h3>
-        {subtitle && <p className="text-[13px] text-[#999] mt-0.5">{subtitle}</p>}
+        <h3 className="text-[16px] font-semibold text-ink tracking-heading">{title}</h3>
+        {subtitle && <p className="text-[13px] text-ink-muted mt-0.5">{subtitle}</p>}
       </div>
       {action && <div>{action}</div>}
     </div>
@@ -49,5 +64,5 @@ export function CardHeader({ title, subtitle, action }: CardHeaderProps) {
 }
 
 export function CardContent({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('px-4 pb-4', className)}>{children}</div>
+  return <div className={cn('px-5 pb-5 pt-3', className)}>{children}</div>
 }

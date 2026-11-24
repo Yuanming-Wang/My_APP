@@ -31,10 +31,12 @@ export function claimLegacyBooks(db, ownerId) {
   })()
 }
 
-export function listBooks(db, ownerId, pagination, query) {
+export function listBooks(db, ownerId, pagination, query, deleted = false) {
   const { page, limit } = pagination
   const offset = (page - 1) * limit
-  const conditions = ['(owner_id = ? OR owner_id IS NULL)', 'deleted_at IS NULL']
+  const conditions = deleted
+    ? ['owner_id = ?', 'deleted_at IS NOT NULL']
+    : ['(owner_id = ? OR owner_id IS NULL)', 'deleted_at IS NULL']
   const params = [ownerId]
 
   if (query.owner) {
@@ -42,15 +44,15 @@ export function listBooks(db, ownerId, pagination, query) {
     params.push(`%${query.owner}%`)
   }
 
-  const sortField = ALLOWED_SORTS.includes(query.sort) ? query.sort : 'created_at'
+  const sortField = deleted ? 'deleted_at' : ALLOWED_SORTS.includes(query.sort) ? query.sort : 'created_at'
   const sortOrder = query.order === 'asc' ? 'ASC' : 'DESC'
   const where = ` WHERE ${conditions.join(' AND ')}`
   const total = db.prepare(`SELECT COUNT(*) as total FROM books${where}`).get(...params).total
-  const books = db.prepare(`SELECT * FROM books${where} ORDER BY ${sortField} ${sortOrder} LIMIT ? OFFSET ?`).all(...params, limit, offset)
+  const books = db.prepare(`SELECT * FROM books${where} ORDER BY ${sortField} ${sortOrder}, id LIMIT ? OFFSET ?`).all(...params, limit, offset)
   const pageStmt = db.prepare('SELECT * FROM pages WHERE book_id = ? ORDER BY page_index')
 
   return {
-    books: books.map((book) => ({ ...book, pages: pageStmt.all(book.id) })),
+    books: deleted ? books : books.map((book) => ({ ...book, pages: pageStmt.all(book.id) })),
     pagination: {
       page,
       limit,
@@ -138,9 +140,6 @@ export function createBook(db, ownerId, input) {
 }
 
 export function updateBook(db, id, ownerId, input) {
-  const book = db.prepare('SELECT * FROM books WHERE id = ? AND (owner_id = ? OR owner_id IS NULL) AND deleted_at IS NULL').get(id, ownerId)
-  if (!book) throw new HttpError(404, '书籍不存在')
-
   const allowedFields = ['title', 'subtitle', 'theme', 'cover_image_url', 'certificate_text']
   const updates = []
   const values = []
@@ -153,34 +152,74 @@ export function updateBook(db, id, ownerId, input) {
     }
   }
 
-  if (updates.length === 0) throw new HttpError(400, '没有可更新的字段')
+  return db.transaction(() => {
+    const book = getBook(db, id, ownerId)
+    if (!book) throw new HttpError(404, '书籍不存在')
+    if (updates.length === 0 && !input.pages) throw new HttpError(400, '没有可更新的字段')
 
-  values.push(id)
-  db.prepare(`UPDATE books SET ${updates.join(', ')} WHERE id = ?`).run(...values)
-  return getBook(db, id, ownerId)
+    const cover = input.coverImageUrl
+    if (cover !== undefined && cover !== book.cover_image_url && !book.pages.some((page) => (
+      cover && (cover === page.thumbnail_url || (page.media_type !== 'video' && cover === page.image_url))
+    ))) {
+      throw new HttpError(400, '请使用本册内页的照片或视频封面')
+    }
+
+    if (updates.length > 0) {
+      db.prepare(`UPDATE books SET ${updates.join(', ')} WHERE id = ?`).run(...values, id)
+    }
+
+    if (input.pages) {
+      const updatePage = db.prepare(`
+        UPDATE pages
+        SET chapter_title = COALESCE(@chapterTitle, chapter_title),
+            raw_story = COALESCE(@story, raw_story),
+            polished_story = COALESCE(@story, polished_story)
+        WHERE id = @pageId AND book_id = @bookId
+      `)
+      for (const page of input.pages) {
+        const result = updatePage.run({
+          chapterTitle: page.chapterTitle ?? null,
+          story: page.story ?? null,
+          pageId: page.id,
+          bookId: id,
+        })
+        if (result.changes === 0) throw new HttpError(400, '书页不存在')
+      }
+    }
+
+    return getBook(db, id, ownerId)
+  }).immediate()
 }
 
 export function deleteBook(db, id, ownerId) {
-  const book = db.prepare('SELECT * FROM books WHERE id = ? AND (owner_id = ? OR owner_id IS NULL) AND deleted_at IS NULL').get(id, ownerId)
-  if (!book) throw new HttpError(404, '书籍不存在')
+  db.transaction(() => {
+    db.prepare('INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)').run(ownerId, '旧时光用户')
+    const result = db.prepare(`
+      UPDATE books SET deleted_at = datetime('now'), owner_id = ?
+      WHERE id = ? AND (owner_id = ? OR owner_id IS NULL) AND deleted_at IS NULL
+    `).run(ownerId, id, ownerId)
+    if (result.changes === 0) throw new HttpError(404, '书籍不存在')
+  }).immediate()
+}
 
-  db.prepare("UPDATE books SET deleted_at = datetime('now') WHERE id = ?").run(book.id)
-  return { book }
+export function restoreBook(db, id, ownerId) {
+  return db.transaction(() => {
+    const result = db.prepare('UPDATE books SET deleted_at = NULL WHERE id = ? AND owner_id = ?').run(id, ownerId)
+    if (result.changes === 0) throw new HttpError(404, '书籍不存在')
+    return getBook(db, id, ownerId)
+  }).immediate()
 }
 
 export function purgeDeletedBooks(db, { olderThanDays = 30 } = {}) {
-  const books = db.prepare(
-    "SELECT * FROM books WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?)"
-  ).all(`-${olderThanDays} days`)
-
-  const assets = []
-  const purge = db.transaction(() => {
+  return db.transaction(() => {
+    const books = db.prepare(
+      "SELECT * FROM books WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?)"
+    ).all(`-${olderThanDays} days`)
+    const assets = []
     for (const book of books) {
       assets.push(...deleteAssetsForBook(db, book.id))
       db.prepare('DELETE FROM books WHERE id = ?').run(book.id)
     }
-  })
-  purge()
-
-  return { books, assets }
+    return { books, assets }
+  }).immediate()
 }

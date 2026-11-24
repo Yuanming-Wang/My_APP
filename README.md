@@ -8,8 +8,7 @@
 
 ```
 oldtime-web/    Web 应用（React + Vite + Express + SQLite）
-design/         视觉设计稿与设计规范
-docs/           产品目标、原始方案、技术现状
+docs/           产品目标、原始方案、技术现状、视觉规范
 AGENTS.md       工程约定
 ```
 
@@ -38,19 +37,19 @@ npm run assets:cleanup -- --days=7
 npm run maintenance -- --book-days=30 --asset-days=7
 ```
 
-前端 http://localhost:5173 ，API http://localhost:3001 。
+使用 Node.js 24。在浏览器打开 `http://localhost:5173`，Vite 会将 `/api` 和 `/uploads` 请求转发给 `http://127.0.0.1:3001` 的 Express 服务。
 
 ## 文档
 
 - [产品目标：最终要做成什么](docs/WEB_STRATEGY.md)
 - [原始产品方案](docs/PRODUCT.md)
 - [技术现状与路线](docs/ENGINEERING.md)
-- [视觉设计规范](design/VISUAL.md)
+- [视觉设计规范](docs/DESIGN.md)
 - [工程约定](AGENTS.md)
 
 ## 技术栈
 
-- 前端：React 19、Vite 8、TypeScript 6、Tailwind CSS 3、Zustand 5、TanStack Query 5、React Router 7、Framer Motion
+- 前端：React 19、Vite 8、TypeScript 6、Tailwind CSS 3、Zustand 5、TanStack Query 5、React Router 7、Framer Motion、lucide-react
 - 后端：Express 5、better-sqlite3、Sharp、Multer、Zod
 - 存储：SQLite + 版本化迁移 + `assets` 资产表 + 本地文件（`server/data`、`server/uploads`）
 - CI：GitHub Actions（`.github/workflows/ci.yml`）跑 lint、test、build

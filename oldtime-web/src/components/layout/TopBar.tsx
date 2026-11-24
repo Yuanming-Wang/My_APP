@@ -1,35 +1,45 @@
+import type { ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
+
 interface TopBarProps {
   title: string
   onBack?: () => void
-  right?: React.ReactNode
-  icon?: React.ReactNode
+  right?: ReactNode
+  icon?: ReactNode
   transparent?: boolean
 }
 
 export function TopBar({ title, onBack, right, icon, transparent }: TopBarProps) {
   return (
     <header
-      className={`sticky top-0 z-50 px-4 h-[48px] flex items-center justify-between ${
-        transparent ? '' : 'bg-white border-b border-[#E5DCD1]'
+      className={`sticky top-0 z-40 flex h-[72px] shrink-0 items-center justify-between px-4 sm:px-8 ${
+        transparent ? 'bg-transparent' : 'border-b border-line bg-surface'
       }`}
     >
       {onBack ? (
         <button
           onClick={onBack}
-          className="w-10 h-10 -ml-2 flex items-center justify-center rounded-full hover:bg-[#F8F5EE] transition-colors active:scale-95"
+          aria-label="返回上一页"
+          className="-ml-2 flex h-11 w-11 items-center justify-center rounded-lg text-moss transition-colors hover:bg-moss-soft"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D2318" strokeWidth="2">
-            <path d="M15 18l-6-6 6-6"/>
-          </svg>
+          <ArrowLeft size={21} strokeWidth={1.8} />
         </button>
       ) : (
-        <div className="w-10" />
+        <div className="w-11" />
       )}
-      <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
-        {icon}
-        <h1 className="text-[18px] font-semibold text-[#2D2318] font-serif">{title}</h1>
+
+      <div className="flex items-center gap-2 max-w-[64%]">
+        {icon && <span className="flex-shrink-0 text-ink-muted">{icon}</span>}
+        <p className="truncate font-medium text-moss">
+          {title}
+        </p>
       </div>
-      {right || <div className="w-10" />}
+
+      {right ? (
+        <div className="flex items-center justify-end min-w-11">{right}</div>
+      ) : (
+        <div className="w-11" />
+      )}
     </header>
   )
 }

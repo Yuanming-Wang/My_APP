@@ -25,16 +25,17 @@ export function ConfirmDialog({
   loading = false,
 }: ConfirmDialogProps) {
   return (
-    <Modal open={open} onClose={onClose}>
-      <div className="p-4">
-        <h3 className="text-[16px] font-medium text-[#1A1A1A] mb-2">{title}</h3>
-        <p className="text-[14px] text-[#666] mb-6">{message}</p>
+    <Modal open={open} onClose={() => { if (!loading) onClose() }} label={title}>
+      <div className="p-6 sm:p-7">
+        <h3 className="text-[21px] font-semibold text-ink mb-2 tracking-heading">{title}</h3>
+        <p className="text-[16px] text-ink-soft leading-[1.8] mb-8">{message}</p>
         <div className="flex gap-3">
-          <Button variant="ghost" className="flex-1" onClick={onClose} disabled={loading}>
+          <Button variant="secondary" size="md" className="flex-1" onClick={onClose} disabled={loading}>
             {cancelText}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
+            size="md"
             className="flex-1"
             onClick={onConfirm}
             loading={loading}
