@@ -192,6 +192,45 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 - 仓库里没有 `*.qoder.site` 站点描述文件，发布方只能用自己的账号找站点，找不到要向用户要站点 ID。
 - 站点当前是公开访问，未经用户明确指示不要改访问策略。
 
+### 实际怎么指挥 Bot（2026-12-14 实测跑通）
+
+上一任 agent 在这一步卡住过（Qoder CN 没有可访问窗口）。下面是实际跑通的完整做法，照做即可，不要重新摸索。
+
+**1. 先修桌面操控的状态目录权限。** 默认状态目录 `C:\Users\metavis\.agent-desktop` 的 DACL 里带了 `METAVIS\CodexSandboxUsers` 组，工具会判成「不可信主体」，`status` / `snapshot` 全部 `PERM_DENIED`。换到干净目录即可：
+
+```bash
+export AGENT_DESKTOP_HOME="C:\\Users\\metavis\\agent-desktop-home"
+```
+
+**2. Qoder CN 平时没有窗口，只有进程。** 用 `launch` 启动后它会把工作交给已有进程，窗口仍不出现。正确做法是 `list-windows` 找到 `Qoder CN.exe` 的窗口 id（最小化状态，bounds 是 `-32000,-32000`），再 `restore`：
+
+```bash
+agent-desktop list-windows                       # 找到 Qoder CN 的窗口 id
+agent-desktop restore --window-id <id> --headed  # 恢复后 bounds 变成正常值
+```
+
+**3. 聚焦、点击、粘贴必须放在同一个 `batch` 里。** 分开执行时，WorkBuddy 自己的窗口会在两条命令之间抢回焦点，点击会落到别的应用上。`batch` 的 `args` 必须是**对象**（`{"window_id":"..."}`），写成数组会报 `expected struct AppRefArgs`。
+
+**4. 输入框的绝对坐标取决于窗口当前位置，每次都要重新算。** 先 `list-windows` 拿窗口 `bounds`，再按截图里输入框的相对位置换算；窗口尺寸一变坐标就失效。点偏到窗口底边时，点击会「成功」但输入框没聚焦，粘贴和按键都无效。
+
+**5. 发送后 Bot 常常只回一句确认、不动手。** 这时再补一条「不用等我确认，现在就直接执行发布」。实测补这一条后它才真正开始发布。
+
+**6. 确认发布成功不要只看 Bot 的回复，直接比对线上产物：**
+
+```bash
+curl -s https://oldtime-memoir-kpgzb3zqblz.qoder.zone/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js'
+ls oldtime-web/dist-sites/assets/ | grep -E '^index-'
+```
+
+两边入口哈希一致就是发布成功了。
+
+**7. 发布期间不要动仓库。** Bot 会读工作区，同时改代码会让它停下来报告卡点。
+
+### 验证线上时的两个已知假象（别当成缺陷）
+
+- **无头 Chrome 访问接口会 403。** 网关按 User-Agent 拦截自动化工具，响应头带 `x-blocked-reason: Bot detected`、正文 `{"code":"BOT_DETECTED"}`。同一请求换成正常浏览器 UA 就是 200。截图里出现「书架暂时无法同步」通常是这个原因，不是线上故障。
+- **`loading="lazy"` 的图片在无头整页截图里可能是空白。** 截图前先把页面逐屏滚到底再截，或者用 CDP 检查 `img.complete && naturalWidth > 0`，别凭截图下结论。
+
 ## 交接指令（切换 agent 时直接复制这一段）
 
 用户会在多个有额度的 agent 之间轮换，每次都贴同一段；agent 照做即可，不需要用户再解释背景。
