@@ -39,7 +39,7 @@ export function StoriesPage({ onNavigate }: { onNavigate: (v: string) => void })
 
         {current && ownerName.trim() ? (
           <>
-            <nav aria-label="选择要编辑的页面" className="mb-4 flex gap-2 overflow-x-auto rounded-2xl border border-line bg-surface p-2 sm:gap-3">
+            <nav aria-label="选择要编辑的页面" className="mb-4 flex max-w-full gap-2 overflow-x-auto rounded-2xl border border-line bg-surface p-2 sm:inline-flex sm:max-w-full sm:gap-3">
               {draftMedia.map((media, pageIndex) => {
                 const complete = Boolean(media.story.trim() || media.audioUrl)
                 return (

@@ -125,7 +125,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
               type="button"
               disabled={busy || full}
               onClick={() => fileRef.current?.click()}
-              className="group flex min-h-[268px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-moss hover:bg-moss-soft disabled:opacity-60"
+              className="group flex min-h-[268px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-moss hover:bg-moss-soft disabled:opacity-60 lg:max-h-[320px]"
             >
               <span className="mb-4 grid size-14 place-items-center rounded-full bg-moss-soft text-moss transition-transform group-hover:scale-105">
                 {processing ? (
