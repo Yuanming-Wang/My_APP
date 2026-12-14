@@ -52,7 +52,7 @@ export function StoriesPage({ onNavigate }: { onNavigate: (v: string) => void })
                     onClick={() => selectPage(pageIndex)}
                     className={`relative flex w-[76px] flex-none flex-col items-center rounded-xl border p-1.5 text-center text-sm font-medium focus-visible:-outline-offset-2 ${pageIndex === index ? 'border-moss bg-moss-soft text-moss' : 'border-transparent text-ink-soft hover:bg-soft'}`}
                   >
-                    <img src={media.thumbnailUrl || media.previewUrl} alt="" className="aspect-[4/3] w-full rounded-md object-cover" />
+                    <img src={media.thumbnailUrl || media.previewUrl} alt="" className="aspect-[4/3] w-full rounded-md object-cover" loading="lazy" decoding="async" />
                     <span className="mt-1.5 flex items-center gap-1">
                       {media.type === 'video' && <Film size={13} aria-hidden="true" />} 第 {pageIndex + 1} 页
                     </span>

@@ -18,7 +18,7 @@ const bookSchema = z.object({
   theme: z.string().optional(),
   coverImageUrl: z.string().optional(),
   certificateText: z.string().optional(),
-  pages: z.array(pageSchema).optional(),
+  pages: z.array(pageSchema).max(12, 'pages 最多 12 页').optional(),
 })
 
 const bookPatchSchema = bookSchema.omit({ ownerName: true, pages: true }).partial().extend({
@@ -38,11 +38,14 @@ const draftSchema = z.object({
         story: z.string().max(500, 'story 最多 500 个字符').optional(),
       })
     )
-    .min(1, 'photos 必须是非空数组'),
+    .min(1, 'photos 必须是非空数组')
+    .max(12, 'photos 最多 12 张'),
 })
 
 const storySchema = z.object({
   story: z.string().max(500, 'story 最多 500 个字符'),
+  // 动笔时服务端上的文字：带上它就是条件写入，家人先存过会被拒绝
+  base: z.string().max(500, 'base 最多 500 个字符').optional(),
 })
 
 const paginationSchema = z.object({

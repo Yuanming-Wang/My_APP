@@ -30,7 +30,7 @@ export function ConfirmDialog({
         <h3 className="text-[21px] font-semibold text-ink mb-2 tracking-heading">{title}</h3>
         <p className="text-[16px] text-ink-soft leading-[1.8] mb-8">{message}</p>
         <div className="flex gap-3">
-          <Button variant="secondary" size="md" className="flex-1" onClick={onClose} disabled={loading}>
+          <Button variant="secondary" size="md" className="flex-1" onClick={onClose} disabled={loading} autoFocus={danger}>
             {cancelText}
           </Button>
           <Button

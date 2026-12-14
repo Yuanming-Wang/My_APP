@@ -47,7 +47,7 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
           <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px] lg:min-h-[400px]">
             <div className="relative w-full max-w-[200px] rounded-r-xl border-l-8 border-black/15 bg-moss px-4 pb-5 pt-4 text-surface shadow-book sm:max-w-[224px] sm:px-5 sm:pb-7">
               <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-sm bg-surface/10">
-                {coverUrl ? <img src={coverUrl} alt="封面照片" className="size-full object-cover" /> : <BookOpen size={34} strokeWidth={1.3} aria-hidden="true" />}
+                {coverUrl ? <img src={coverUrl} alt="封面照片" className="size-full object-cover" decoding="async" /> : <BookOpen size={34} strokeWidth={1.3} aria-hidden="true" />}
               </div>
               <p className="mt-4 break-words font-serif text-lg leading-snug sm:text-xl">{ownerName.trim() || '我的'}纪念册</p>
             </div>

@@ -1,21 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
 import { BookEditor } from '../books/BookEditor'
+import { BookAudio, BookImage, BookVideo } from '../ui/BookMedia'
 import { Button } from '../ui/Button'
 
-function Cover({ book }: { book: Book }) {
+/**
+ * 阅读器的规则：界面是暗的，书页是亮的。
+ * 所有纸面上的文字一律用 paper-* 色，不要用 ink-*（那是给深色界面用的）。
+ */
+
+function Cover({ book, printable = false }: { book: Book; printable?: boolean }) {
   return (
-    <section className="grid overflow-hidden rounded-2xl border border-line bg-paper shadow-card md:grid-cols-[1fr_1fr]">
-      {book.coverImageUrl ? <img src={book.coverImageUrl} alt="纪念册封面照片" className="aspect-[4/3] h-full w-full bg-soft object-cover" /> : <div className="grid min-h-56 place-items-center bg-moss-soft text-moss"><BookOpen size={64} strokeWidth={1} /></div>}
-      <div className="flex flex-col justify-center p-6 sm:p-10">
-        <p className="text-base font-medium text-moss">{book.isDemo ? '样书' : '家庭纪念册'}</p>
-        <h1 className="mt-4 break-words font-serif text-[clamp(1.8rem,4vw,3.1rem)] font-semibold leading-tight tracking-tight">{book.title}</h1>
-        {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-ink-soft">{book.subtitle}</p>}
-        <div className="mt-7 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-base text-ink-soft">
+    <section className="overflow-hidden rounded-card bg-paper shadow-page lg:grid lg:grid-cols-[1.05fr_0.95fr]">
+      {book.coverImageUrl ? (
+        // 打印区不做失败占位：宁可留白，也不能把「没有加载出来」印进书里
+        printable ? (
+          <img src={book.coverImageUrl} alt="纪念册封面照片" className="aspect-[4/3] w-full bg-paper-soft object-cover lg:aspect-auto lg:h-full" />
+        ) : (
+          <BookImage
+            src={book.coverImageUrl}
+            alt="纪念册封面照片"
+            className="aspect-[4/3] w-full bg-paper-soft object-cover lg:aspect-auto lg:h-full"
+            fallbackClassName="aspect-[4/3] w-full lg:aspect-auto lg:h-full"
+            message="封面照片暂时没有加载出来。"
+          />
+        )
+      ) : (
+        <div className="grid min-h-56 place-items-center bg-paper-soft text-paper-accent"><BookOpen size={64} strokeWidth={1} /></div>
+      )}
+      <div className="flex flex-col justify-center p-7 sm:p-12">
+        <p className="text-base font-medium tracking-[0.18em] text-paper-accent">{book.isDemo ? '样书' : '家庭纪念册'}</p>
+        <h1 className="mt-4 break-words font-serif text-[clamp(2rem,4vw,3.2rem)] font-semibold leading-tight tracking-tight text-paper-ink">{book.title}</h1>
+        {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-paper-muted">{book.subtitle}</p>}
+        <div className="mt-8 flex flex-wrap gap-x-5 gap-y-1 border-t border-paper-line pt-4 text-base text-paper-muted">
           {book.ownerName && <span>{book.ownerName} 珍藏</span>}
           <span>{book.pages.length} 篇回忆</span>
         </div>
@@ -27,20 +48,39 @@ function Cover({ book }: { book: Book }) {
 function Chapter({ page, large, printable = false }: { page: BookPage; large?: boolean; printable?: boolean }) {
   const photos = page.mediaType === 'video' ? page.thumbnailUrl : page.mediaUrl
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-paper shadow-card">
+    <article className="overflow-hidden rounded-card bg-paper shadow-page">
       {page.mediaType === 'video' && !printable ? (
-        <video src={page.mediaUrl} poster={page.thumbnailUrl} controls playsInline preload="metadata" className="mx-auto max-h-[570px] w-full bg-moss-soft object-contain" />
-      ) : photos && <img src={photos} alt={page.chapterTitle || '回忆照片'} className="mx-auto max-h-[570px] w-full bg-moss-soft object-contain" />}
-      <div className="p-6 sm:p-10">
-        <p className="font-medium text-moss">第 {page.pageIndex} 篇</p>
-        <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-snug sm:text-4xl">{page.chapterTitle}</h1>
-        {(page.polishedStory || page.rawStory) && <p className={`mt-4 whitespace-pre-wrap break-words font-serif leading-[1.9] text-ink-soft ${large ? 'text-[25px]' : 'text-xl'}`}>{page.polishedStory || page.rawStory}</p>}
-        {!!page.audioUrl && (printable ? <p className="mt-4 text-base text-ink-soft">这篇回忆的录音可在电子纪念册里收听。</p> : (
-          <div className="mt-6 rounded-xl border border-moss/15 bg-moss-soft p-4 sm:p-5">
-            <p className="mb-3 flex items-center gap-2 font-medium text-moss"><Volume2 size={21} /> 原声讲述</p>
-            <audio src={page.audioUrl} controls preload="none" aria-label="播放原声讲述" className="w-full max-w-md" />
+        <BookVideo src={page.mediaUrl} poster={page.thumbnailUrl} className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain" fallbackClassName="mx-auto min-h-56 w-full" />
+      ) : photos && (printable ? (
+        // 打印区不做失败占位：宁可留白，也不能把「没有加载出来」印进书里
+        <img src={photos} alt={page.chapterTitle || '回忆照片'} loading="lazy" decoding="async" className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain" />
+      ) : (
+        <BookImage
+          src={photos}
+          alt={page.chapterTitle || '回忆照片'}
+          className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain"
+          loading="eager"
+          decoding="async"
+          fallbackClassName="mx-auto min-h-56 w-full"
+        />
+      ))}
+      <div className="px-6 py-8 sm:px-12 sm:py-12">
+        <p className="text-sm font-medium tracking-[0.18em] text-paper-accent">第 {page.pageIndex} 篇</p>
+        <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-snug text-paper-ink sm:text-4xl">{page.chapterTitle}</h1>
+        {(page.polishedStory || page.rawStory) && (
+          <p className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${large ? 'text-[25px]' : 'text-xl'}`}>
+            {page.polishedStory || page.rawStory}
+          </p>
+        )}
+        {!!page.audioUrl && (printable ? (
+          <p className="mt-4 text-base text-paper-muted">这篇回忆的录音可在电子纪念册里收听。</p>
+        ) : (
+          <div className="mt-6 rounded-control border border-paper-line bg-paper-soft p-4 sm:p-5">
+            <p className="mb-3 flex items-center gap-2 font-medium text-paper-accent"><Volume2 size={21} /> 原声讲述</p>
+            <BookAudio src={page.audioUrl} label="播放原声讲述" className="w-full max-w-md" />
           </div>
         ))}
+        <p className="mt-8 text-center text-sm tabular-nums text-paper-muted">— {page.pageIndex} —</p>
       </div>
     </article>
   )
@@ -48,25 +88,34 @@ function Chapter({ page, large, printable = false }: { page: BookPage; large?: b
 
 function Certificate({ book }: { book: Book }) {
   return (
-    <section className="rounded-2xl border border-line bg-paper px-6 py-14 text-center shadow-card sm:px-12 sm:py-20">
-      <p className="font-medium text-moss">旧时光</p>
-      <h1 className="mt-3 font-serif text-4xl font-semibold">收藏证书</h1>
-      <p className="mx-auto mt-7 max-w-lg break-words border-t border-line pt-6 font-serif text-2xl">《{book.title}》</p>
-      <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-ink-soft">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
-      <p className="mt-6 text-base text-moss">{[book.archiveNo, book.createdAt].filter(Boolean).join(' · ')}</p>
+    <section className="rounded-card bg-paper px-4 py-10 shadow-page sm:px-10 sm:py-16">
+      <div className="mx-auto max-w-2xl border border-paper-line px-6 py-12 text-center sm:px-12 sm:py-16">
+        <p className="text-base font-medium tracking-[0.18em] text-paper-accent">旧时光</p>
+        <h1 className="mt-3 font-serif text-4xl font-semibold text-paper-ink">收藏证书</h1>
+        <p className="mx-auto mt-7 max-w-lg break-words border-t border-paper-line pt-6 font-serif text-2xl text-paper-ink">《{book.title}》</p>
+        <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
+        <p className="mt-6 text-base text-paper-accent">{[book.archiveNo, book.createdAt].filter(Boolean).join(' · ')}</p>
+      </div>
     </section>
   )
 }
 
-export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; shared?: boolean; onNavigate: (route: string, bookId?: string) => void }) {
+export function ReaderPage({ book, shared = false, offline = false, onRetry, onNavigate }: { book: Book; shared?: boolean; offline?: boolean; onRetry?: () => void; onNavigate: (route: string, bookId?: string) => void }) {
   const [page, setPage] = useState(0)
-  const [large, setLarge] = useState(false)
+  // 大字偏好持久化：老人打开一次后，下次进来仍然是大字
+  const [large, setLarge] = useState(() => {
+    try {
+      return localStorage.getItem('oldtime-large-text') === '1'
+    } catch {
+      return false
+    }
+  })
   const [fullscreen, setFullscreen] = useState(false)
   const [editor, setEditor] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [showContents, setShowContents] = useState(false)
   const printRef = useRef<HTMLDivElement>(null)
-  const reduceMotion = useReducedMotion()
+  const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const last = book.pages.length + 1
   const index = Math.min(page, last)
   const personal = !shared && !book.isDemo
@@ -77,6 +126,34 @@ export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; s
     setPage(Math.min(Math.max(next, 0), last))
     window.scrollTo({ top: 0 })
   }, [last])
+
+  const toggleLarge = useCallback(() => {
+    setLarge((value) => {
+      const next = !value
+      try {
+        localStorage.setItem('oldtime-large-text', next ? '1' : '0')
+      } catch {
+        /* 隐私模式写入失败时仅本次生效 */
+      }
+      return next
+    })
+  }, [])
+
+  // 触屏左右滑动翻页（原生指针事件；纵向滚动与媒体控件不拦截）
+  const onSwipeStart = (event: ReactPointerEvent) => {
+    if (event.pointerType !== 'touch') return
+    if (event.target instanceof Element && event.target.closest('audio, video, button')) return
+    swipeStart.current = { x: event.clientX, y: event.clientY }
+  }
+
+  const onSwipeEnd = (event: ReactPointerEvent) => {
+    const start = swipeStart.current
+    swipeStart.current = null
+    if (!start || event.pointerType !== 'touch') return
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) turn(index + (dx < 0 ? 1 : -1))
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -97,24 +174,62 @@ export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; s
     }
   }, [editor, index, turn])
 
+  // 预取下一页的图片（视频取缩略图），翻页时少一次白屏等待
+  useEffect(() => {
+    const nextPage = book.pages[index]
+    if (!nextPage) return
+    const url = nextPage.mediaType === 'video' ? nextPage.thumbnailUrl : nextPage.mediaUrl
+    if (!url) return
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = url
+  }, [book, index])
+
   const print = async () => {
     flushSync(() => setPrinting(true))
     const images = [...(printRef.current?.querySelectorAll('img') ?? [])]
-    await Promise.allSettled(images.map((image) => image.decode()))
+    // 打印区平时是懒加载：打印前改为立即加载并重新触发取图（浏览器不会自动加载已被跳过的 lazy 图）。
+    // 不用 decode()——未开始取图的 img 上它会一直挂起；load/error 事件 + 4 秒兜底更快也更稳。
+    await Promise.allSettled(images.map((image) => new Promise<void>((resolve) => {
+      const done = () => resolve()
+      image.loading = 'eager'
+      if (image.complete) return done()
+      image.addEventListener('load', done, { once: true })
+      image.addEventListener('error', done, { once: true })
+      const source = image.getAttribute('src')
+      if (source) image.src = source
+      setTimeout(done, 4000)
+    })))
     window.print()
   }
 
   const sections = ['封面', ...book.pages.map((item, i) => item.chapterTitle || `第 ${i + 1} 篇`), '收藏证书']
 
+  // 页签标题带书名：老人收藏了多本纪念册时，标签栏/收藏夹里能直接认出是哪一本
+  useEffect(() => {
+    const previous = document.title
+    document.title = `《${book.title}》 · 旧时光`
+    return () => {
+      document.title = previous
+    }
+  }, [book.title])
+
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <div className="reader-screen">
-        <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex min-h-[72px] max-w-[1320px] flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-10">
-            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-base font-medium text-moss hover:underline" onClick={() => onNavigate(ROUTES.HOME)}><ArrowLeft size={19} /> {shared || book.isDemo ? '旧时光首页' : '我的书架'}</button>
-            <div className="flex flex-wrap items-center gap-1" aria-label="阅读工具">
-              <Button size="sm" variant={large ? 'secondary' : 'ghost'} aria-pressed={large} onClick={() => setLarge(!large)} icon={<Type size={18} />} className="px-2.5">大字</Button>
-              {canFullscreen && <button type="button" aria-label={fullscreen ? '退出全屏' : '全屏阅读'} className="grid h-11 w-11 place-items-center rounded-lg text-moss hover:bg-moss-soft" onClick={() => void (fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>{fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}
+        <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md">
+          {/* 窄屏（≤412px）工具按钮换行而不是被挤出屏幕：老人手机上也都能点到 */}
+          <div className="mx-auto flex min-h-16 max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 sm:px-8">
+            <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-medium text-moss transition-colors hover:text-ink" onClick={() => onNavigate(ROUTES.HOME)}>
+              <ArrowLeft size={19} /> {shared || book.isDemo ? '旧时光首页' : '我的书架'}
+            </button>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1" aria-label="阅读工具">
+              <Button size="sm" variant={large ? 'secondary' : 'ghost'} aria-pressed={large} onClick={toggleLarge} icon={<Type size={18} />} className="px-2.5">大字</Button>
+              {canFullscreen && (
+                <button type="button" aria-label={fullscreen ? '退出全屏' : '全屏阅读'} className="grid h-11 w-11 place-items-center rounded-control text-moss transition-colors hover:bg-moss-soft" onClick={() => void (fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>
+                  {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+              )}
               {personal && <Button size="sm" variant="ghost" icon={<Pencil size={17} />} onClick={() => setEditor(true)} className="px-2.5">编辑</Button>}
               <Button size="sm" variant="ghost" icon={<Printer size={18} />} loading={printing} onClick={() => void print()} className="px-2.5">打印 / PDF</Button>
               {personal && book.shareSlug && <Button size="sm" variant="secondary" icon={<Share2 size={17} />} onClick={() => onNavigate(ROUTES.SHARE, book.id)} className="px-2.5">分享</Button>}
@@ -122,15 +237,27 @@ export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; s
           </div>
         </header>
 
-        <div className="mx-auto grid max-w-[1320px] items-start gap-5 px-4 pb-8 pt-6 sm:px-10 md:grid-cols-[190px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-9 lg:pt-10">
-          <aside className="rounded-xl border border-line bg-surface p-2 md:p-3">
-            <button type="button" onClick={() => setShowContents(!showContents)} aria-expanded={showContents} aria-controls="reader-contents" className="flex min-h-11 w-full items-center gap-2 px-2 text-moss md:hidden"><List size={21} /> 目录 <span className="ml-auto text-ink-soft">{index + 1} / {last + 1}</span></button>
-            <p className="hidden px-3 pb-2 pt-1 font-medium text-moss md:block">目录</p>
-            <nav aria-label="纪念册目录" id="reader-contents" className={showContents ? 'block' : 'hidden md:block'}>
+        {offline && (
+          <div className="border-b border-gold/25 bg-gold-soft/70" role="status">
+            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-ink-soft sm:px-8">
+              <WifiOff size={17} className="shrink-0 text-gold" aria-hidden="true" />
+              <span>暂时连不上网络，正在显示保存在本机的版本；恢复联网后，照片和录音会自动重新加载。</span>
+              {onRetry && <button type="button" onClick={onRetry} className="ml-auto min-h-11 shrink-0 px-2 font-medium text-moss underline underline-offset-4">再试一次</button>}
+            </div>
+          </div>
+        )}
+
+        <div className="mx-auto grid max-w-[1180px] items-start gap-6 px-4 pb-12 pt-6 sm:px-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-8 lg:pt-10">
+          <aside className="rounded-card border border-line bg-surface p-2 lg:sticky lg:top-24 lg:p-3">
+            <button type="button" onClick={() => setShowContents(!showContents)} aria-expanded={showContents} aria-controls="reader-contents" className="flex min-h-11 w-full items-center gap-2 px-2 text-moss lg:hidden">
+              <List size={21} /> 目录 <span className="ml-auto tabular-nums text-ink-soft">{index + 1} / {last + 1}</span>
+            </button>
+            <p className="hidden px-3 pb-2 pt-1 font-medium text-moss lg:block">目录</p>
+            <nav aria-label="纪念册目录" id="reader-contents" className={showContents ? 'block' : 'hidden lg:block'}>
               <ol className="space-y-1">
                 {sections.map((title, position) => (
                   <li key={position}>
-                    <button type="button" onClick={() => { turn(position); setShowContents(false) }} aria-current={index === position ? 'page' : undefined} className={`min-h-11 w-full break-words rounded-lg px-3 py-2 text-left leading-snug ${index === position ? 'bg-moss-soft font-semibold text-moss' : 'text-ink-soft hover:bg-soft'}`}>{title}</button>
+                    <button type="button" onClick={() => { turn(position); setShowContents(false) }} aria-current={index === position ? 'page' : undefined} className={`min-h-11 w-full break-words rounded-control px-3 py-2 text-left leading-snug transition-colors ${index === position ? 'bg-moss-soft font-semibold text-moss' : 'text-ink-soft hover:bg-soft hover:text-ink'}`}>{title}</button>
                   </li>
                 ))}
               </ol>
@@ -138,14 +265,11 @@ export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; s
           </aside>
 
           <div className="min-w-0">
-            <motion.div key={index} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} onPanEnd={(event, info) => {
-              if (event.pointerType !== 'touch' || (event.target instanceof Element && event.target.closest('audio, video, button'))) return
-              if (Math.abs(info.offset.x) > 70 && Math.abs(info.offset.x) > Math.abs(info.offset.y)) turn(index + (info.offset.x < 0 ? 1 : -1))
-            }} className="touch-pan-y">
+            <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className="page-enter touch-pan-y">
               {index === 0 ? <Cover book={book} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
-            </motion.div>
+            </div>
 
-            <nav aria-label="翻页" className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-2 sm:p-3">
+            <nav aria-label="翻页" className="mt-5 flex items-center justify-between gap-2 rounded-card border border-line bg-surface p-2">
               <Button size="sm" variant="ghost" onClick={() => turn(index - 1)} disabled={index === 0} icon={<ChevronLeft size={20} />}>上一页</Button>
               <p aria-live="polite" className="text-base tabular-nums text-ink-soft">{index + 1} / {last + 1}</p>
               <Button size="sm" onClick={() => turn(index + 1)} disabled={index === last}>下一页 <ChevronRight size={19} className="inline" /></Button>
@@ -155,7 +279,7 @@ export function ReaderPage({ book, shared = false, onNavigate }: { book: Book; s
         {editor && <BookEditor book={book} initialPageId={current?.id} onClose={() => setEditor(false)} />}
       </div>
       <div className="book-print" ref={printRef}>
-        <Cover book={book} />
+        <Cover book={book} printable />
         {book.pages.map((item) => <Chapter page={item} key={item.id} large={large} printable />)}
         <Certificate book={book} />
       </div>

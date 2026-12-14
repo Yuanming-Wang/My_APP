@@ -10,6 +10,22 @@ interface ModalProps {
   label?: string
 }
 
+// 弹窗可能叠开（编辑弹窗里再弹确认框）。各自记「之前的 overflow」会在外层先卸载时
+// 提前解锁，背景就跟着滚了；用引用计数，只有最后一个关闭时才还原。
+let scrollLocks = 0
+let overflowBeforeLock = ''
+
+function lockBodyScroll() {
+  if (scrollLocks === 0) overflowBeforeLock = document.body.style.overflow
+  scrollLocks += 1
+  document.body.style.overflow = 'hidden'
+}
+
+function unlockBodyScroll() {
+  scrollLocks = Math.max(0, scrollLocks - 1)
+  if (scrollLocks === 0) document.body.style.overflow = overflowBeforeLock
+}
+
 export function Modal({ open, onClose, children, title, label }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -18,12 +34,11 @@ export function Modal({ open, onClose, children, title, label }: ModalProps) {
     const dialog = dialogRef.current
     if (!open || !dialog) return
 
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    lockBodyScroll()
     dialog.showModal()
     return () => {
       dialog.close()
-      document.body.style.overflow = previousOverflow
+      unlockBodyScroll()
     }
   }, [open])
 

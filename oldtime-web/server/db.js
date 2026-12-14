@@ -1,18 +1,14 @@
 import Database from 'better-sqlite3'
-import { dirname, join } from 'path'
-import { fileURLToPath } from 'url'
+import { dirname } from 'path'
 import { mkdirSync } from 'fs'
 import { migrate } from './db/migrations.js'
+import { databasePath } from './lib/paths.js'
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const defaultPath = join(__dirname, 'data', 'oldtime.db')
-const dbPath = process.env.OLD_TIME_DB_PATH || defaultPath
-
-if (dbPath !== ':memory:') {
-  mkdirSync(dirname(dbPath), { recursive: true })
+if (databasePath !== ':memory:') {
+  mkdirSync(dirname(databasePath), { recursive: true })
 }
 
-export function createDatabase(path = dbPath) {
+export function createDatabase(path = databasePath) {
   const instance = new Database(path)
   migrate(instance)
   return instance

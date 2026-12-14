@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Check, ExternalLink, Link2, QrCode, Share2 } from 'lucide-react'
 import type { Book } from '../../types'
 import { useStore } from '../../hooks/useStore'
@@ -25,6 +25,14 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
   const link = useRef<HTMLInputElement>(null)
   const showToast = useStore((state) => state.showToast)
   const url = `${window.location.origin}${window.location.pathname}#/share/${encodeURIComponent(book.shareSlug)}`
+
+  useEffect(() => {
+    const previous = document.title
+    document.title = `分享《${book.title}》 · 旧时光`
+    return () => {
+      document.title = previous
+    }
+  }, [book.title])
 
   const copy = async () => {
     try {
@@ -58,7 +66,7 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
           <div className="mt-8 grid gap-5 md:grid-cols-[minmax(0,1fr)_280px]">
             <div className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7">
               <div className="flex items-center gap-4 border-b border-line pb-5">
-                {book.coverImageUrl ? <img src={book.coverImageUrl} alt="" className="h-24 w-20 rounded-lg bg-soft object-cover" /> : <div className="grid h-24 w-20 place-items-center rounded-lg bg-moss-soft text-moss"><BookOpen size={30} /></div>}
+                {book.coverImageUrl ? <img src={book.coverImageUrl} alt="" className="h-24 w-20 rounded-lg bg-soft object-cover" decoding="async" /> : <div className="grid h-24 w-20 place-items-center rounded-lg bg-moss-soft text-moss"><BookOpen size={30} /></div>}
                 <div className="min-w-0"><h2 className="break-words font-serif text-2xl font-semibold">{book.title}</h2><p className="mt-1 text-ink-soft">{book.ownerName} · {book.pages.length} 篇回忆</p></div>
               </div>
               <label htmlFor="share-link" className="mt-5 block font-medium text-moss">阅读链接</label>

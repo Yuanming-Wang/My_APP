@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { booksApi, type BookUpdate } from '../../lib/api'
 import { MAX_BOOK_TITLE_LENGTH, MAX_STORY_LENGTH } from '../../lib/constants'
@@ -6,6 +6,7 @@ import { mapBook } from '../../lib/mappers'
 import { useStore } from '../../hooks/useStore'
 import type { Book } from '../../types'
 import { Button } from '../ui/Button'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Modal } from '../ui/Modal'
 
 const fieldClass = 'mt-1.5 w-full min-h-12 rounded-xl border border-line-strong bg-canvas px-3 py-2.5 text-base text-ink'
@@ -29,11 +30,31 @@ export function BookEditor({ book, initialPageId, onClose }: BookEditorProps) {
     story: page.polishedStory || page.rawStory,
   })))
   const [validation, setValidation] = useState('')
+  const [discarding, setDiscarding] = useState(false)
   const current = entries.find((entry) => entry.id === pageId)
   const covers = book.pages.flatMap((page, index) => {
     const image = page.mediaType === 'image' ? page.mediaUrl : page.thumbnailUrl
     return image ? [{ image, index }] : []
   })
+
+  // 改了一半就关掉，修改会悄悄丢掉——这是全站唯一一处「没保存也不提醒」的地方。
+  const dirty = useMemo(() => {
+    if (title !== originalBook.title || cover !== originalBook.coverImageUrl) return true
+    return entries.some((entry, index) => {
+      const original = originalBook.pages[index]
+      return !original
+        || entry.chapterTitle !== original.chapterTitle
+        || entry.story !== (original.polishedStory || original.rawStory)
+    })
+  }, [cover, entries, originalBook, title])
+
+  // 关页面/切走前提醒：手机浏览器不一定弹，但桌面端能拦住误关
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
 
   const save = useMutation({
     mutationFn: (update: BookUpdate) => booksApi.update(book.id, update),
@@ -91,10 +112,16 @@ export function BookEditor({ book, initialPageId, onClose }: BookEditorProps) {
   }
 
   const close = () => {
-    if (!save.isPending) onClose()
+    if (save.isPending) return
+    if (dirty) {
+      setDiscarding(true)
+      return
+    }
+    onClose()
   }
 
   return (
+    <>
     <Modal open onClose={close} title="编辑纪念册">
       <form className="flex flex-col gap-5 p-5 sm:p-6" onSubmit={submit}>
         <fieldset className="space-y-5" disabled={save.isPending}>
@@ -147,10 +174,22 @@ export function BookEditor({ book, initialPageId, onClose }: BookEditorProps) {
 
         {(validation || save.error) && <p role="alert" className="text-base text-danger">{validation || save.error?.message}</p>}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>取消</Button>
+          <Button type="button" variant="secondary" onClick={close} disabled={save.isPending}>取消</Button>
           <Button type="submit" size="lg" loading={save.isPending}>{save.isPending ? '正在保存' : '保存修改'}</Button>
         </div>
       </form>
     </Modal>
+
+    <ConfirmDialog
+      open={discarding}
+      title="修改还没有保存"
+      message="现在关闭，这次改的内容就会丢掉。"
+      confirmText="放弃修改"
+      cancelText="继续修改"
+      danger
+      onConfirm={() => { setDiscarding(false); onClose() }}
+      onClose={() => setDiscarding(false)}
+    />
+    </>
   )
 }

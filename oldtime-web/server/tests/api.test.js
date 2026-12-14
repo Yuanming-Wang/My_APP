@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -10,15 +10,26 @@ import { buildPageText } from '../../src/lib/generator.ts'
 const tempDir = mkdtempSync(join(tmpdir(), 'oldtime-api-'))
 process.env.OLD_TIME_DB_PATH = join(tempDir, 'test.db')
 process.env.OLD_TIME_UPLOADS_DIR = join(tempDir, 'uploads')
+// 每个测试都用独立 owner，配额调小才能在测试里触达上限
+process.env.OWNER_STORAGE_MAX_BYTES = '2048'
+// 测试输出里不要刷请求日志
+process.env.LOG_LEVEL = 'error'
 
 const { createApp } = await import('../app.js')
-const db = (await import('../db.js')).default
+const { createDatabase, default: db } = await import('../db.js')
 const { cleanupOrphanAssets, deleteAssetFiles } = await import('../services/assets.js')
-const { purgeDeletedBooks } = await import('../services/books.js')
+const { claimLegacyBooks, purgeDeletedBooks } = await import('../services/books.js')
+const { rateLimit } = await import('../middleware/rate-limit.js')
+const { securityHeaders } = await import('../middleware/security.js')
+const { redactPath } = await import('../lib/logger.js')
+const { createBackup, restoreBackup, verifyBackup } = await import('../services/backup.js')
 
 const PNG = await sharp({
   create: { width: 2, height: 2, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } },
 }).png().toBuffer()
+
+const WEBM_HEAD = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(12)])
+const MP4_HEAD = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypisom'), Buffer.alloc(8)])
 
 let server
 let base
@@ -227,7 +238,7 @@ test('trash is owner-only and restoring reopens the original share without purgi
   assert.equal(db.prepare('SELECT book_id FROM assets WHERE id = ?').get(asset.id).book_id, book.id)
 })
 
-test('legacy books can be claimed by an owner', async () => {
+test('legacy claim is CLI-only: the public endpoint is gone', async () => {
   const owner = randomUUID()
   const legacyId = randomUUID()
   const shareSlug = randomUUID()
@@ -240,9 +251,11 @@ test('legacy books can be claimed by an owner', async () => {
     shareSlug
   )
 
-  const claimed = await request('/api/books/claim-legacy', { method: 'POST', owner })
-  assert.equal(claimed.res.status, 200)
-  assert.ok(claimed.json.claimed >= 1)
+  // 任何匿名访客都能认领全部无主旧书的接口已下线，只保留 npm run db:claim-legacy
+  const endpoint = await request('/api/books/claim-legacy', { method: 'POST', owner })
+  assert.equal(endpoint.res.status, 404)
+
+  assert.ok(claimLegacyBooks(db, owner) >= 1)
 
   const list = await request('/api/books', { owner })
   assert.ok(list.json.data.some((item) => item.id === legacyId))
@@ -257,7 +270,7 @@ test('legacy books can be claimed by an owner', async () => {
 test('audio upload registers an asset', async () => {
   const owner = randomUUID()
   const form = new FormData()
-  form.append('audio', new Blob([Buffer.from('test-audio')], { type: 'audio/webm' }), 'test.webm')
+  form.append('audio', new Blob([WEBM_HEAD], { type: 'audio/webm' }), 'test.webm')
 
   const result = await request('/api/upload/audio', { method: 'POST', owner, form })
   assert.equal(result.res.status, 200)
@@ -266,6 +279,190 @@ test('audio upload registers an asset', async () => {
   const asset = db.prepare('SELECT * FROM assets WHERE id = ?').get(result.json.data.id)
   assert.equal(asset.kind, 'audio')
   assert.equal(asset.owner_id, owner)
+})
+
+test('uploads reject dangerous extensions and content that does not match', async () => {
+  const owner = randomUUID()
+  const html = Buffer.from('<html><script>alert(1)</script></html>')
+  const videosDir = join(process.env.OLD_TIME_UPLOADS_DIR, 'videos')
+
+  const script = new FormData()
+  script.append('video', new Blob([html], { type: 'video/mp4' }), 'evil.html')
+  const scriptResult = await request('/api/upload/video', { method: 'POST', owner, form: script })
+  assert.equal(scriptResult.res.status, 400)
+
+  const audio = new FormData()
+  audio.append('audio', new Blob([html], { type: 'audio/webm' }), 'evil.js')
+  const audioResult = await request('/api/upload/audio', { method: 'POST', owner, form: audio })
+  assert.equal(audioResult.res.status, 400)
+
+  // 扩展名合法但内容是网页：靠文件头签名拦住
+  const disguised = new FormData()
+  disguised.append('video', new Blob([html], { type: 'video/mp4' }), 'clip.mp4')
+  const disguisedResult = await request('/api/upload/video', { method: 'POST', owner, form: disguised })
+  assert.equal(disguisedResult.res.status, 400)
+
+  assert.ok(!readdirSync(videosDir).some((name) => name.endsWith('.html') || name.endsWith('.js')))
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE owner_id = ?').get(owner).count, 0)
+
+  const real = new FormData()
+  real.append('video', new Blob([MP4_HEAD], { type: 'video/mp4' }), 'clip.mp4')
+  const realResult = await request('/api/upload/video', { method: 'POST', owner, form: real })
+  assert.equal(realResult.res.status, 200)
+  assert.match(realResult.json.data.url, /^\/uploads\/videos\/[0-9a-f-]+\.mp4$/)
+})
+
+test('storage quota rejects uploads that would exceed the owner allowance', async () => {
+  const owner = randomUUID()
+  const videosDir = join(process.env.OLD_TIME_UPLOADS_DIR, 'videos')
+  const before = readdirSync(videosDir).length
+
+  const form = new FormData()
+  form.append('video', new Blob([Buffer.concat([MP4_HEAD, Buffer.alloc(4096)])], { type: 'video/mp4' }), 'big.mp4')
+  const result = await request('/api/upload/video', { method: 'POST', owner, form })
+
+  assert.equal(result.res.status, 413)
+  assert.equal(readdirSync(videosDir).length, before)
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE owner_id = ?').get(owner).count, 0)
+})
+
+test("another owner's photo cannot be bound or destroyed through a borrowed book", async () => {
+  const victim = randomUUID()
+  const attacker = randomUUID()
+  const asset = await uploadImage(victim)
+  const filePath = join(process.env.OLD_TIME_UPLOADS_DIR, basename(asset.url))
+
+  const book = await createBook(attacker, { coverImageUrl: asset.url, pages: [{ imageUrl: asset.url }] })
+  assert.equal(db.prepare('SELECT book_id FROM assets WHERE id = ?').get(asset.id).book_id, null)
+
+  const deleted = await request(`/api/books/${book.id}`, { method: 'DELETE', owner: attacker })
+  assert.equal(deleted.res.status, 200)
+  db.prepare("UPDATE books SET deleted_at = datetime('now', '-1 day') WHERE id = ?").run(book.id)
+  const purged = purgeDeletedBooks(db, { olderThanDays: 0 })
+  deleteAssetFiles(purged.assets)
+
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE id = ?').get(asset.id).count, 1)
+  assert.ok(existsSync(filePath))
+})
+
+test('orphan cleanup keeps photos that a live draft still references', async () => {
+  const owner = randomUUID()
+  const asset = await uploadImage(owner)
+  const created = await request('/api/drafts', {
+    method: 'POST',
+    owner,
+    body: { ownerName: '王奶奶', photos: [{ imageUrl: asset.url }] },
+  })
+  assert.equal(created.res.status, 201)
+  db.prepare("UPDATE assets SET created_at = datetime('now', '-8 days') WHERE id = ?").run(asset.id)
+
+  const removed = cleanupOrphanAssets(db, { olderThanDays: 7 })
+  assert.ok(!removed.some((item) => item.id === asset.id))
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE id = ?').get(asset.id).count, 1)
+
+  const deleted = await request(`/api/drafts/${created.json.data.id}`, { method: 'DELETE', owner })
+  assert.equal(deleted.res.status, 200)
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE id = ?').get(asset.id).count, 0)
+})
+
+test('deleting one draft keeps a photo that another draft still uses', async () => {
+  const owner = randomUUID()
+  const asset = await uploadImage(owner)
+  const body = { ownerName: '王奶奶', photos: [{ imageUrl: asset.url }] }
+
+  const first = await request('/api/drafts', { method: 'POST', owner, body })
+  const second = await request('/api/drafts', { method: 'POST', owner, body })
+  assert.equal(first.res.status, 201)
+  assert.equal(second.res.status, 201)
+
+  await request(`/api/drafts/${first.json.data.id}`, { method: 'DELETE', owner })
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE id = ?').get(asset.id).count, 1)
+
+  await request(`/api/drafts/${second.json.data.id}`, { method: 'DELETE', owner })
+  assert.equal(db.prepare('SELECT COUNT(*) as count FROM assets WHERE id = ?').get(asset.id).count, 0)
+})
+
+test('a book or draft cannot exceed 12 pages', async () => {
+  const owner = randomUUID()
+  const pages = Array.from({ length: 13 }, (_, index) => ({
+    pageIndex: index + 1,
+    imageUrl: `/uploads/p${index}.jpg`,
+  }))
+
+  const book = await request('/api/books', {
+    method: 'POST',
+    owner,
+    body: { title: '太多页', ownerName: '王奶奶', pages },
+  })
+  assert.equal(book.res.status, 400)
+  assert.ok(book.json.details.some((item) => item.includes('12')))
+
+  const draft = await request('/api/drafts', {
+    method: 'POST',
+    owner,
+    body: { ownerName: '王奶奶', photos: pages.map((page) => ({ imageUrl: page.imageUrl })) },
+  })
+  assert.equal(draft.res.status, 400)
+  assert.ok(draft.json.details.some((item) => item.includes('12')))
+
+  const allowed = await request('/api/books', {
+    method: 'POST',
+    owner,
+    body: { title: '刚好十二页', ownerName: '王奶奶', pages: pages.slice(0, 12) },
+  })
+  assert.equal(allowed.res.status, 201)
+  assert.equal(allowed.json.data.pages.length, 12)
+})
+
+test('responses carry security headers and direct connections do not trust forwarded IPs', async () => {
+  const result = await request('/api/health')
+  assert.equal(result.res.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(result.res.headers.get('x-frame-options'), 'SAMEORIGIN')
+  assert.equal(result.res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+  assert.match(result.res.headers.get('permissions-policy') || '', /microphone=\(self\)/)
+  assert.equal(result.res.headers.get('strict-transport-security'), null)
+
+  assert.equal(createApp().get('trust proxy'), false)
+})
+
+test('rate limiter blocks a burst and separates clients', () => {
+  const limit = rateLimit({ max: 2 })
+  const run = (ip) => {
+    let status = 200
+    let nexted = false
+    const res = {
+      setHeader() {},
+      status(code) {
+        status = code
+        return this
+      },
+      json() {
+        return this
+      },
+    }
+    limit({ ip, socket: { remoteAddress: ip } }, res, () => {
+      nexted = true
+    })
+    return { status, nexted }
+  }
+
+  assert.deepEqual(run('1.1.1.1'), { status: 200, nexted: true })
+  assert.deepEqual(run('1.1.1.1'), { status: 200, nexted: true })
+  assert.deepEqual(run('1.1.1.1'), { status: 429, nexted: false })
+  assert.deepEqual(run('2.2.2.2'), { status: 200, nexted: true })
+})
+
+test('production security headers include CSP and HSTS on https', () => {
+  const headers = {}
+  const res = {
+    setHeader(name, value) {
+      headers[name] = value
+    },
+  }
+  securityHeaders({ enableCsp: true })({ secure: true }, res, () => {})
+
+  assert.match(headers['Content-Security-Policy'], /script-src 'self'/)
+  assert.equal(headers['Strict-Transport-Security'], 'max-age=31536000')
 })
 
 test('deleting a book hides it until purge removes asset rows and files', async () => {
@@ -363,6 +560,40 @@ test('expired drafts cannot be viewed or edited', async () => {
   assert.equal(deleted.res.status, 200)
 })
 
+test('conditional story write refuses to overwrite newer text', async () => {
+  const owner = randomUUID()
+  const asset = await uploadImage(owner)
+  const created = await request('/api/drafts', {
+    method: 'POST',
+    owner,
+    body: { ownerName: '王奶奶', photos: [{ imageUrl: asset.url, story: '原本的故事' }] },
+  })
+  assert.equal(created.res.status, 201)
+
+  const draft = created.json.data
+  const photoId = draft.photos[0].id
+  const put = (body) => request(`/api/drafts/${draft.id}/photos/${photoId}`, { method: 'PUT', owner, body })
+
+  const mine = await put({ story: '我写的第一版', base: '原本的故事' })
+  assert.equal(mine.res.status, 200)
+
+  const family = await put({ story: '家人写的字' })
+  assert.equal(family.res.status, 200)
+
+  const stale = await put({ story: '我的旧版', base: '我写的第一版' })
+  assert.equal(stale.res.status, 409)
+
+  const after = await request(`/api/drafts/${draft.id}`, { owner })
+  assert.equal(after.json.data.photos[0].story, '家人写的字')
+
+  const forced = await put({ story: '我拍板的这版' })
+  assert.equal(forced.res.status, 200)
+  assert.equal(forced.json.data.story, '我拍板的这版')
+
+  const deleted = await request(`/api/drafts/${draft.id}`, { method: 'DELETE', owner })
+  assert.equal(deleted.res.status, 200)
+})
+
 test('openapi contract is served', async () => {
   const result = await request('/api/openapi.json')
   assert.equal(result.res.status, 200)
@@ -400,6 +631,15 @@ test('draft completes into a book and keeps attached assets', async () => {
   const completedAgain = await request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner })
   assert.equal(completedAgain.res.status, 409)
 
+  // 并发成书：两个请求同时到，只能成一本
+  const [raceA, raceB] = await Promise.all([
+    request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner }),
+    request(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner: collaborator }),
+  ])
+  assert.deepEqual([raceA.res.status, raceB.res.status].sort(), [409, 409])
+  const shelf = await request('/api/books', { owner })
+  assert.equal(shelf.json.data.length, 1)
+
   const deleted = await request(`/api/drafts/${draft.id}`, { method: 'DELETE', owner })
   assert.equal(deleted.res.status, 200)
   assert.ok(existsSync(filePath))
@@ -413,4 +653,53 @@ test('draft completes into a book and keeps attached assets', async () => {
   const purged = purgeDeletedBooks(db, { olderThanDays: 0 })
   deleteAssetFiles(purged.assets)
   assert.equal(existsSync(filePath), false)
+})
+
+test('every response carries a request id and failed requests quote it', async () => {
+  const generated = await request('/api/health')
+  assert.match(generated.res.headers.get('x-request-id'), /^[0-9a-f-]{36}$/)
+
+  const echoed = await fetch(`${base}/api/health`, { headers: { 'x-request-id': 'trace-abc-123' } })
+  assert.equal(echoed.headers.get('x-request-id'), 'trace-abc-123')
+
+  const rejected = await fetch(`${base}/api/health`, { headers: { 'x-request-id': 'short' } })
+  assert.match(rejected.headers.get('x-request-id'), /^[0-9a-f-]{36}$/)
+
+  const failed = await request(`/api/books/${randomUUID()}`, { method: 'PATCH', owner: randomUUID(), body: { title: '改个名字' } })
+  assert.equal(failed.res.status, 404)
+  assert.equal(failed.json.requestId, failed.res.headers.get('x-request-id'))
+})
+
+test('logged paths never carry share tokens or draft ids', () => {
+  assert.equal(redactPath('/api/books/slug/2I9EP63Zxg8eu9Zr'), '/api/books/slug/:token')
+  assert.equal(redactPath(`/api/drafts/${randomUUID()}/photos/${randomUUID()}`), '/api/drafts/:id/photos/:id')
+  assert.equal(redactPath('/api/books'), '/api/books')
+})
+
+test('backup verifies itself, prunes by retention, and restores the whole database', async () => {
+  const dir = join(tempDir, 'backups')
+  const first = await createBackup(db, { dir, keep: 1, now: new Date('2026-12-14T00:00:00.000Z') })
+  assert.ok(existsSync(first.file))
+  assert.equal(first.counts.books, db.prepare('SELECT COUNT(*) AS total FROM books').get().total)
+  assert.equal(first.counts.pages, db.prepare('SELECT COUNT(*) AS total FROM pages').get().total)
+  assert.equal(first.pruned.length, 0)
+
+  const second = await createBackup(db, { dir, keep: 1, now: new Date('2026-12-15T00:00:00.000Z') })
+  assert.equal(existsSync(first.file), false)
+  assert.deepEqual(second.pruned, [first.file])
+
+  // 恢复演练：把备份覆盖到一个被改坏的库上，内容应与备份完全一致
+  const target = join(tempDir, 'restore.db')
+  copyFileSync(second.file, target)
+  const scratch = createDatabase(target)
+  scratch.prepare('DELETE FROM books').run()
+  assert.equal(scratch.prepare('SELECT COUNT(*) AS total FROM books').get().total, 0)
+  scratch.close()
+
+  const restored = restoreBackup({ source: second.file, target, dir, now: new Date('2026-12-16T00:00:00.000Z') })
+  assert.deepEqual(restored.counts, second.counts)
+  assert.ok(existsSync(join(restored.savedAs, 'restore.db')))
+  assert.deepEqual(verifyBackup(target).counts, second.counts)
+
+  assert.throws(() => verifyBackup(join(tempDir, 'missing.db')), /备份文件不存在/)
 })

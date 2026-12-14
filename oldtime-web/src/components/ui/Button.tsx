@@ -21,10 +21,10 @@ const variants = {
 }
 
 const sizes = {
-  sm: 'min-h-[44px] px-4 text-[14px] rounded-lg',
-  md: 'min-h-[52px] px-6 text-[16px] rounded-xl',
-  lg: 'min-h-[60px] px-7 text-[17px] rounded-xl',
-  hero: 'min-h-[68px] px-8 text-[17px] rounded-xl',
+  sm: 'min-h-[44px] px-4 text-[15px] rounded-control',
+  md: 'min-h-[52px] px-6 text-[16px] rounded-control',
+  lg: 'min-h-[60px] px-7 text-[17px] rounded-control',
+  hero: 'min-h-[68px] px-8 text-[18px] rounded-control',
 }
 
 export function Button({

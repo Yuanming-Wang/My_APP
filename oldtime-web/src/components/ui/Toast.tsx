@@ -20,6 +20,9 @@ export function Toast({ message, duration = 2500, onClose }: ToastProps) {
 
   return createPortal(
     <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
       className="fixed bottom-24 left-0 right-0 z-[10000] flex justify-center pointer-events-none px-4"
       style={{
         opacity: visible ? 1 : 0,

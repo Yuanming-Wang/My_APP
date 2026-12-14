@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { booksApi } from '../../lib/api'
 import { mapBook } from '../../lib/mappers'
+import { formatLocalDate } from '../../lib/utils'
 import { useStore } from '../../hooks/useStore'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
@@ -42,7 +43,7 @@ export function BookTrash({ onClose }: { onClose: () => void }) {
               <li key={book.id} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
                   <p className="break-words font-serif text-lg text-ink">{book.title}</p>
-                  <p className="text-sm text-ink-muted">{book.deleted_at.slice(0, 10)} 移出</p>
+                  <p className="text-sm text-ink-muted">{formatLocalDate(book.deleted_at)} 移出</p>
                 </div>
                 <Button
                   variant="secondary"

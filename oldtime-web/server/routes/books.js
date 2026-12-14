@@ -2,7 +2,6 @@ import { Router } from 'express'
 import db from '../db.js'
 import { validateBook, validateBookPatch, validatePagination } from '../middleware/validate.js'
 import {
-  claimLegacyBooks,
   createBook,
   deleteBook,
   getBook,
@@ -31,11 +30,6 @@ router.get('/slug/:slug', (req, res) => {
   if (!book) return res.status(404).json({ success: false, error: '书籍不存在或链接已失效' })
   const { owner_id, ...sharedBook } = book
   res.json({ success: true, data: sharedBook })
-})
-
-router.post('/claim-legacy', (req, res) => {
-  const claimed = claimLegacyBooks(db, req.ownerId)
-  res.json({ success: true, claimed })
 })
 
 router.get('/:id', (req, res) => {

@@ -1,5 +1,7 @@
 :root {
+  /* 底色四层：页面 → 区块 → 卡片 → 书页。每层只差 2–4% 明度，靠细线和留白区分，不靠重阴影 */
   --canvas: #F7F3EA;
+  --canvas-deep: #F1EADB;
   --surface: #FFFCF5;
   --soft: #F0E9DC;
   --elevated: #FFF9EF;
@@ -11,17 +13,23 @@
   --line: #E6DDCC;
   --line-strong: #D6C9B4;
 
+  /* 三个功能色：苔绿＝目录与选中，陶土红＝焦点与录音，金＝藏品编号与压边 */
   --signal: #B55436;
   --signal-soft: #F6E7DF;
   --moss: #3F503C;
   --moss-soft: #E9EDE2;
+  --gold: #A8874C;
+  --gold-soft: #F2E9D6;
   --danger: #B3261E;
   --danger-soft: #F9E5E2;
 
+  /* 书页：比卡片再亮一档，是界面上最"干净"的那一层 */
   --paper: #FFFCF4;
   --paper-ink: #2B241B;
   --paper-muted: #7E7263;
   --paper-line: #E8DECD;
+  --paper-soft: #F3ECDD;
+  --paper-accent: #8A6A2E;
 
   --touch-target-min: 48px;
   --touch-target-large: 64px;
@@ -39,6 +47,7 @@
   --shadow-card: 0 1px 2px rgba(43, 36, 27, 0.04), 0 14px 36px -18px rgba(43, 36, 27, 0.16);
   --shadow-lift: 0 2px 4px rgba(43, 36, 27, 0.05), 0 32px 64px -24px rgba(43, 36, 27, 0.22);
   --shadow-book: 0 24px 60px -24px rgba(43, 36, 27, 0.35), 0 2px 4px rgba(43, 36, 27, 0.06);
+  --shadow-page: 0 1px 0 rgba(43, 36, 27, 0.03), 0 18px 40px -28px rgba(43, 36, 27, 0.28);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-tactile: 180ms;

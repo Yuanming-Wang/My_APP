@@ -15,7 +15,7 @@ interface StoryCardProps {
 }
 
 export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyChange, generating }: StoryCardProps) {
-  const { recording, requesting, seconds, error, start, stop } = useAudioRecorder((audio) => onAudioChange(media.id, audio))
+  const { recording, requesting, seconds, level, quiet, error, start, stop } = useAudioRecorder((audio) => onAudioChange(media.id, audio))
   const storyId = `story-${media.id}`
   const isVideo = media.type === 'video'
   const audioUrl = media.audioUrl
@@ -72,17 +72,34 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
               ><Trash2 size={18} aria-hidden="true" /></button>
             </div>
           ) : (
-            <Button
-              type="button"
-              size="md"
-              variant={recording ? 'danger' : 'secondary'}
-              loading={requesting}
-              disabled={generating}
-              onClick={recording ? stop : () => void start()}
-              icon={recording ? <Square size={17} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
-            >
-              {recording ? '结束并保存录音' : requesting ? '等待麦克风权限' : '开始录音'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              <Button
+                type="button"
+                size="md"
+                variant={recording ? 'danger' : 'secondary'}
+                loading={requesting}
+                disabled={generating}
+                onClick={recording ? stop : () => void start()}
+                icon={recording ? <Square size={17} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+              >
+                {recording ? '结束并保存录音' : requesting ? '等待麦克风权限' : '开始录音'}
+              </Button>
+              {recording && level !== null && (
+                <div aria-hidden="true" className="min-w-[120px] flex-1">
+                  <div className="h-3 overflow-hidden rounded-full bg-surface">
+                    <div
+                      className="h-full rounded-full bg-moss transition-[width] duration-100 ease-out"
+                      style={{ width: `${Math.max(3, Math.round(level * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {recording && level !== null && (
+            <p className={`mt-2.5 text-sm leading-relaxed ${quiet ? 'font-medium text-ink' : 'text-ink-soft'}`}>
+              {quiet ? '还没有听到声音，请确认手机麦克风没有被挡住。' : '对着手机说话，这条会跟着您的声音变化。'}
+            </p>
           )}
           {error && <p role="alert" className="mt-3 text-base text-danger">{error}</p>}
         </div>

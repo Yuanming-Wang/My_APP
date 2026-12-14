@@ -19,7 +19,7 @@ router.get('/:id', (req, res) => {
 })
 
 router.put('/:id/photos/:photoId', validateStory, (req, res) => {
-  const photo = updateDraftPhoto(db, req.params.id, req.params.photoId, req.body.story)
+  const photo = updateDraftPhoto(db, req.params.id, req.params.photoId, req.body.story, req.body.base)
   res.json({ success: true, data: photo })
 })
 

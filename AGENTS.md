@@ -26,6 +26,7 @@ README.md       # 仓库首页（怎么跑 + 文档索引）
 | `docs/ENGINEERING.md` | 当前技术状态、问题、架构、技术路线 | 代码结构、技术决策、已知问题变化时 |
 | `docs/PRODUCT.md` | 原始产品方案（不含视觉规范，视觉见 DESIGN.md） | 只读，不追改；新想法写进 WEB_STRATEGY |
 | `docs/DESIGN.md` | 视觉规范：色彩、字体、版式、组件、动效 | 视觉设计变化时 |
+| `docs/OPTIMIZATION_LOG.md` | 优化循环的交接日志：每批改了什么、怎么验证、还剩什么 | 每批优化结束时 |
 | `AGENTS.md` | 工程约定、命令、约束 | 约定或目录变化时 |
 
 执行要求：
@@ -40,15 +41,16 @@ README.md       # 仓库首页（怎么跑 + 文档索引）
 
 每次任务结束前检查：
 
-- [ ] 如果改了代码：`npm run build` / `npm run lint` 通过
+- [ ] 如果改了代码：`npm run lint` / `npm run test:all` / `npm run build` 通过
 - [ ] 受影响的文档已更新（见上方 Documentation Rules）
 - [ ] 没有新增重复文档
 - [ ] 回复里列出本次更新了哪些文档
 
 ## oldtime-web
 
-Stack: React 19, Vite 8, TypeScript 6, Tailwind CSS 3, Zustand 5, TanStack Query 5, React Router 7, Framer Motion
+Stack: React 19, Vite 8, TypeScript 6, Tailwind CSS 3, Zustand 5, TanStack Query 5, React Router 7, lucide-react
 Backend: Express 5, better-sqlite3, Sharp, Multer, Zod (ESM, `"type": "module"`)
+Test: Vitest（前端单元）+ Node test runner（Express、云端函数）
 
 ### Commands
 
@@ -56,16 +58,24 @@ Backend: Express 5, better-sqlite3, Sharp, Multer, Zod (ESM, `"type": "module"`)
 cd oldtime-web
 npm install      # 安装前端 + 服务端依赖
 npm run dev      # Vite dev server :5173（/api 代理到 :3001）
-npm run build    # tsc -b && vite build
-npm run lint     # eslint
 npm run server   # node server/index.js（Express API :3001）
-npm test         # Node test runner（server/tests/api.test.js）
+npm run server:dev   # 同上，带 --watch
+npm run build    # tsc -b && vite build → dist
+npm run build:sites   # tsc -b && vite build --mode sites → dist-sites + 性能预算门禁
+npm run lint     # eslint
+npm run test:unit    # vitest（src/**/*.test.ts）
+npm test             # Node test runner（server/tests/api.test.js）
+npm run test:sites   # Node test runner（sites-backend/tests/function.test.mjs）
+npm run test:all     # 上面三套一起跑（CI 用这个）
+npm run icons        # 重新生成 PWA 图标
+npm run db:backup -- --keep=14          # 在线备份 + 校验 + 按保留份数清理
+npm run db:restore -- <备份文件> --yes   # 恢复（先另存现库；服务必须已停）
 npm run db:claim-legacy -- <owner-uuid>  # 把旧书归属到指定 owner
 npm run assets:cleanup -- --days=7       # 清理过期未绑定资产
 npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和过期未绑定资产
 ```
 
-完整开发需要两个终端：`npm run dev` + `npm run server`。
+完整开发需要两个终端：`npm run dev` + `npm run server`。环境变量见 `oldtime-web/.env.example`。
 
 ### Architecture
 
@@ -80,11 +90,15 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - **Share**: `books.share_token` 为随机 token，`share_slug` 兼容旧链接；分享读取不走 owner。
 - **Drafts**: 草稿默认 7 天过期；状态为 `pending` / `completed` / `expired`，完成或过期后不能继续编辑。
 - **Assets**: 上传登记到 `assets` 表。书主可在回收站恢复软删除书籍（`books.deleted_at`），`npm run maintenance` 到期彻底删除书籍与资产。草稿删除和 `assets:cleanup` 只清理相应的未绑定资产。
-- **Validation**: `middleware/validate.js` 用 Zod 校验 books / drafts / story / 分页，统一返回 400 + `details`。
+- **Validation**: `middleware/validate.js` 用 Zod 校验 books / drafts / story / 分页，统一返回 400 + `details`；书与草稿都最多 12 页/张。
+- **Logging**: `lib/logger.js` 输出每条一行 JSON（`LOG_LEVEL` 控制级别）。每个响应带 `X-Request-Id`，出错正文带同一个 `requestId`；日志路径里的分享 token、草稿 ID 会打码，不记查询串和 owner 标识。
+- **Backup**: `services/backup.js` 用 `db.backup()` 在线导出并立即校验（`integrity_check` + 行数）；恢复须显式 `--yes`，会先把现库连同 `-wal`/`-shm` 另存到 `server/data/backups/pre-restore-*`。
+- **Limits**: 每 owner 2 GB、全站 20 GB 上传配额（`OWNER_STORAGE_MAX_BYTES` / `STORAGE_MAX_BYTES`），超限 413；上传校验扩展名白名单 + 文件头魔数。`trust proxy` 默认关闭，反代部署才设 `TRUST_PROXY=1`。
+- **Cloud**: `sites-function/` 是同一套 API 的 Qoder Sites Edge Function 版，数据库 SDK 只有 select/eq/is/gte/order/limit/range/single/insert/update/delete，不要用 `.in/.not/.like/.or/.maybeSingle`；改动后端语义时两边一起改。
 - **OpenAPI**: `GET /api/openapi.json`，契约定义在 `server/openapi.js`。
 - **Uploads**: `server/uploads/`（gitignore），Sharp 压缩并生成缩略图；音频在 `server/uploads/audios/`。
-- **Tests**: `server/tests/api.test.js`，`npm test` 覆盖 owner 隔离、分享、成书后编辑、软删除与恢复、资产清理、草稿状态、录音、故事正文保留、校验与 OpenAPI。
-- **CI**: `.github/workflows/ci.yml`，push/PR 跑 `npm ci` / `lint` / `test` / `build`。
+- **Tests**: `src/lib/__tests__/*.test.ts`（vitest）覆盖文案生成、本地日期、并发池、字段映射；`server/tests/api.test.js` 覆盖 owner 隔离、分享、成书后编辑、软删除与恢复、资产清理、草稿状态、录音、故事正文保留、上传校验、配额、限流、安全头、请求编号、备份恢复、校验与 OpenAPI；`sites-backend/tests/function.test.mjs` 覆盖云端函数。
+- **CI**: `.github/workflows/ci.yml`，push/PR 跑 `npm ci` / `lint` / `test:all` / `build` / `build:sites` / `npm audit`。
 - **PWA**: `public/manifest.json` + `public/sw.js`，目前只是安装/缓存壳。
 - **Max photos**: 12（与产品方案一致）。
 - **UI language**: 全部中文。
@@ -92,9 +106,9 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 ### Style Conventions
 
 - Tailwind only；自定义色板在 `tailwind.config.js`（canvas、surface、soft、ink、line、signal、paper 等）。
-- 字体：标题、封面、书页用 `"Source Serif 4"`, `"Noto Serif SC"`；界面与按钮用 `Inter`, `"Noto Sans SC"`。
+- 字体自托管：`@fontsource-variable/noto-serif-sc` 和 `@fontsource-variable/noto-sans-sc`，在 `src/index.css` 顶部按包名引入，不走 CDN。标题、封面、书页用衬线，界面与按钮用无衬线。
 - 常量放在 `src/lib/constants.ts`，不要写魔法数字。
-- 动画：Framer Motion 做页面过渡，Tailwind keyframes 做微交互。
+- 动画：Tailwind keyframes 与 CSS transition 做微交互；不要再引入 Framer Motion（已移除，理由见 `docs/OPTIMIZATION_LOG.md` 批 2.4）。
 
 ## Design Language
 
@@ -104,6 +118,8 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - 高对比文字（`#2B241B` 配 `#F7F3EA`），正文 ≥16px
 - 暖米白画布、细分隔线和轻阴影。照片与书页保留原色，苔绿用于目录、选中态和辅助操作
 - 标题与书页用衬线；界面与按钮用无衬线
+- 书页（`paper`）上的文字只用 `paper-*` 色，不用 `ink-*`，界面底色改动时纸面文字不会失配
+- 全站次级入口统一用 `ArrowLink`（文字 + 细线圆圈箭头），主操作才用实心按钮
 - 单一信号色：陶土红 `#B55436`，只用于短线、步骤编号、声波、焦点；危险色 `#B3261E`
 - 图标统一用 `lucide-react`，禁止 emoji 当图标
 - 主按钮深棕底米白字、12–14px 圆角；次按钮用文字下划线
@@ -120,6 +136,7 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - 书籍读写必须带 owner 上下文（cookie 或 `X-Owner-Id`），不能返回其他 owner 的私有书籍。
 - 上传媒体必须登记 `assets`；删除书籍为软删除，彻底删除和资产文件清理由 `npm run maintenance` 负责。
 - 图标统一用 `lucide-react`；禁止用 emoji 当图标或装饰，禁止渐变文字、发光 3D 渲染、全屏照片暗色遮罩。
+- 日志里不许出现 owner 标识、分享 token、草稿/照片 ID、查询串——这些都是能直接打开内容的凭据。
 - `server/data/`、`server/uploads/`、`*.pem`、`.env` 不提交。
 - Express 5 路由参数使用 `{*path}`，不是 `*`。
 
@@ -140,9 +157,12 @@ C:\nssm\nssm-2.24\win64\nssm.exe status oldtime
 # 重启服务
 C:\nssm\nssm-2.24\win64\nssm.exe restart oldtime
 
-# 查看日志
+# 查看日志（每条一行 JSON，可按 requestId 检索）
 pm2 logs oldtime --lines 50
 
 # 检查端口
 netstat -an | findstr 3001
+
+# 备份数据库（建议配成每天一次的计划任务）
+cd C:\oldtime && npm run db:backup -- --keep=14
 ```

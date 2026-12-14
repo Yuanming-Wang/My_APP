@@ -1,23 +1,105 @@
-const API_BASE = '/api'
+import { API_BASE, REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, getOwnerId } from './config'
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export { compressImage, createThumbnail } from './image'
+
+type ErrorBody = { error?: string; details?: unknown }
+
+/** 平台/网关技术错误码 → 面向老人的中文文案；未收录的代码不直接展示 */
+const ERROR_COPY: Record<string, string> = {
+  internal_error: '装订时出了一点小问题，请重试一次。',
+  database_unavailable: '服务暂时不可用，请稍后再试。',
+  database_not_configured: '服务暂时不可用，请稍后再试。',
+  database_credential_rejected: '服务暂时不可用，请稍后再试。',
+  storage_unavailable: '文件服务暂时不可用，请稍后再试。',
+  upload_pending: '文件还没有上传完成，请重试。',
+  invalid_upload: '文件格式不支持，请换一个试试。',
+  invalid_input: '内容格式好像不对，请检查后重试。',
+  not_found: '没有找到相关内容，请返回再试。',
+  method_not_allowed: '操作方式不对，请返回再试。',
+  payload_too_large: '内容太大了，请精简后重试。',
+  sites_gateway_login_required: '登录已过期，请刷新页面后重试。',
+  sites_forbidden: '没有权限访问，请刷新页面后重试。',
+  sites_backend_capacity_exhausted: '服务繁忙，请稍后再试。',
+  sites_conflict: '操作有冲突，请刷新后重试。',
+  sites_invalid_request: '请求没有成功，请重试。',
+  sites_unavailable: '服务暂时不可用，请稍后再试。',
+}
+
+function messageFrom(status: number, body: ErrorBody | null, fallback: string): string {
+  const raw = typeof body?.error === 'string' ? body.error.trim() : ''
+  if (raw) {
+    if (ERROR_COPY[raw]) return ERROR_COPY[raw]
+    // 含中文等非技术字符时视为可读文案，原样展示
+    if (!/^[a-zA-Z0-9_.:-]+$/.test(raw)) return raw
+    return status >= 500 ? ERROR_COPY.internal_error : `${fallback}，请重试。`
+  }
+  return `${fallback}（${status}）`
+}
+
+function normalizeError(err: unknown): never {
+  if (err instanceof Error && err.name === 'AbortError') throw new Error('请求超时，请检查网络后重试。')
+  if (err instanceof TypeError) throw new Error('网络连接失败，请检查网络。')
+  throw err
+}
+
+/** 带状态码的接口错误：调用方据此区分「409 冲突」和普通失败 */
+export class RequestError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'RequestError'
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
       ...options,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Owner-Id': getOwnerId(),
+        ...(options.headers as Record<string, string> | undefined),
+      },
     })
 
     if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: '网络请求失败' }))
-      throw new Error(error.error || `请求失败 (${res.status})`)
+      const body = (await res.json().catch(() => null)) as ErrorBody | null
+      throw new RequestError(messageFrom(res.status, body, '请求失败'), res.status)
     }
 
-    return res.json()
+    return (await res.json()) as T
   } catch (err) {
-    if (err instanceof TypeError && err.message.includes('fetch')) {
-      throw new Error('网络连接失败，请检查网络')
+    normalizeError(err)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function uploadForm<T>(path: string, formData: FormData, fallback: string): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS)
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-Owner-Id': getOwnerId() },
+      signal: controller.signal,
+    })
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as ErrorBody | null
+      throw new RequestError(messageFrom(res.status, body, fallback), res.status)
     }
-    throw err
+
+    return (await res.json()) as T
+  } catch (err) {
+    normalizeError(err)
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -63,74 +145,105 @@ export const booksApi = {
     request<{ success: boolean; data: any }>(`/books/${id}/restore`, { method: 'POST' }),
 }
 
-// 上传 API
+// 上传 API（本地 Express：multipart 直传）
 export const uploadApi = {
-  single: async (file: File): Promise<{ success: boolean; data: { url: string; thumbnail: string } }> => {
+  single: (file: File) => {
     const formData = new FormData()
     formData.append('image', file)
-
-    const res = await fetch(`${API_BASE}/upload`, {
-      method: 'POST',
-      body: formData,
-    })
-
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: '上传失败' }))
-      throw new Error(error.error || '上传失败')
-    }
-
-    return res.json()
+    return uploadForm<{ success: boolean; data: { url: string; thumbnail: string } }>('/upload', formData, '照片上传失败')
   },
 
-  batch: async (files: File[]): Promise<{ success: boolean; data: Array<{ url: string; thumbnail: string }> }> => {
+  batch: (files: File[]) => {
     const formData = new FormData()
     files.forEach((file) => formData.append('images', file))
-
-    const res = await fetch(`${API_BASE}/upload/batch`, {
-      method: 'POST',
-      body: formData,
-    })
-
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: '批量上传失败' }))
-      throw new Error(error.error || '批量上传失败')
-    }
-
-    return res.json()
+    return uploadForm<{ success: boolean; data: Array<{ url: string; thumbnail: string }> }>('/upload/batch', formData, '批量上传失败')
   },
 
-  video: async (file: File): Promise<{ success: boolean; data: { url: string } }> => {
+  video: (file: File) => {
     const formData = new FormData()
     formData.append('video', file)
-
-    const res = await fetch(`${API_BASE}/upload/video`, {
-      method: 'POST',
-      body: formData,
-    })
-
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: '视频上传失败' }))
-      throw new Error(error.error || '视频上传失败')
-    }
-
-    return res.json()
+    return uploadForm<{ success: boolean; data: { url: string } }>('/upload/video', formData, '视频上传失败')
   },
 
-  audio: async (file: File): Promise<{ success: boolean; data: { url: string } }> => {
+  audio: (file: File) => {
     const formData = new FormData()
     formData.append('audio', file)
+    return uploadForm<{ success: boolean; data: { url: string } }>('/upload/audio', formData, '录音上传失败')
+  },
+}
 
-    const res = await fetch(`${API_BASE}/upload/audio`, {
-      method: 'POST',
-      body: formData,
+// 上传 API（Qoder Sites：先申请签名地址，浏览器直传 Storage，再由服务端核验对象）
+export interface SignedUploadResult {
+  id: string
+  url: string
+  thumbnail: string
+}
+
+interface UploadIntent {
+  id: string
+  url: string
+  thumbnailUrl: string
+  uploadUrl: string
+  thumbnailUploadUrl: string
+}
+
+async function putSigned(url: string, file: File): Promise<void> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS)
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'false' },
+      body: file,
+      signal: controller.signal,
     })
+    if (!res.ok) throw new Error(`文件上传失败（${res.status}），请重试。`)
+  } catch (err) {
+    normalizeError(err)
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: '录音上传失败' }))
-      throw new Error(error.error || '录音上传失败')
-    }
+async function createIntent(
+  kind: 'image' | 'video' | 'audio',
+  file: File,
+  thumbnail?: File,
+): Promise<UploadIntent> {
+  const res = await request<{ success: boolean; data: UploadIntent }>('/uploads/intent', {
+    method: 'POST',
+    body: JSON.stringify({
+      kind,
+      mimeType: file.type,
+      size: file.size,
+      originalName: file.name,
+      thumbnail: thumbnail ? { mimeType: thumbnail.type, size: thumbnail.size } : undefined,
+    }),
+  })
+  return res.data
+}
 
-    return res.json()
+export const sitesUpload = {
+  async image(file: File, thumbnail?: File): Promise<SignedUploadResult> {
+    const intent = await createIntent('image', file, thumbnail)
+    await putSigned(intent.uploadUrl, file)
+    if (thumbnail && intent.thumbnailUploadUrl) await putSigned(intent.thumbnailUploadUrl, thumbnail)
+    await request(`/uploads/${intent.id}/complete`, { method: 'POST' })
+    return { id: intent.id, url: intent.url, thumbnail: intent.thumbnailUrl }
+  },
+
+  async video(file: File): Promise<SignedUploadResult> {
+    const intent = await createIntent('video', file)
+    await putSigned(intent.uploadUrl, file)
+    await request(`/uploads/${intent.id}/complete`, { method: 'POST' })
+    return { id: intent.id, url: intent.url, thumbnail: '' }
+  },
+
+  async audio(file: File): Promise<SignedUploadResult> {
+    const intent = await createIntent('audio', file)
+    await putSigned(intent.uploadUrl, file)
+    await request(`/uploads/${intent.id}/complete`, { method: 'POST' })
+    return { id: intent.id, url: intent.url, thumbnail: '' }
   },
 }
 
@@ -145,10 +258,18 @@ export const draftsApi = {
   get: (id: string) =>
     request<{ success: boolean; data: any }>(`/drafts/${id}`),
 
-  updateStory: (draftId: string, photoId: string, story: string) =>
-    request<{ success: boolean; data: any }>(`/drafts/${draftId}/photos/${photoId}`, {
+  // keepalive：离开页面时的最后冲刷——页面卸载后浏览器仍会把这次请求送出去
+  // base：动笔时服务端上的文字；带上它就是条件写入，家人先存过会返回 409 而不是被悄悄覆盖
+  updateStory: (
+    draftId: string,
+    photoId: string,
+    story: string,
+    options: { keepalive?: boolean; base?: string } = {},
+  ) =>
+    request<{ success: boolean; data: { story?: string } }>(`/drafts/${draftId}/photos/${photoId}`, {
       method: 'PUT',
-      body: JSON.stringify({ story }),
+      body: JSON.stringify(options.base === undefined ? { story } : { story, base: options.base }),
+      ...(options.keepalive ? { keepalive: true } : {}),
     }),
 
   complete: (draftId: string) =>
@@ -158,42 +279,4 @@ export const draftsApi = {
 
   delete: (draftId: string) =>
     request<{ success: boolean }>(`/drafts/${draftId}`, { method: 'DELETE' }),
-}
-
-// 图片压缩工具
-export function compressImage(file: File, maxDimension = 1200, quality = 0.8): Promise<File> {
-  return new Promise((resolve, reject) => {
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-    const img = new Image()
-    const source = URL.createObjectURL(file)
-
-    img.onload = () => {
-      URL.revokeObjectURL(source)
-      const { naturalWidth: width, naturalHeight: height } = img
-      const scale = Math.min(1, maxDimension / Math.max(width, height))
-      canvas.width = Math.max(1, Math.round(width * scale))
-      canvas.height = Math.max(1, Math.round(height * scale))
-      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height)
-
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            const compressed = new File([blob], file.name, { type: 'image/jpeg' })
-            resolve(compressed)
-          } else {
-            reject(new Error('图片压缩失败'))
-          }
-        },
-        'image/jpeg',
-        quality
-      )
-    }
-
-    img.onerror = () => {
-      URL.revokeObjectURL(source)
-      reject(new Error('图片加载失败'))
-    }
-    img.src = source
-  })
 }

@@ -1,7 +1,8 @@
 import type { Book, BookPage, MediaType } from '../types'
+import { formatLocalDate } from './utils'
 
 function formatDate(value: unknown): string {
-  return String(value || '').slice(0, 10)
+  return formatLocalDate(value as string | number | Date | null | undefined)
 }
 
 function mapPage(page: any): BookPage {

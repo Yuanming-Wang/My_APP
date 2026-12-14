@@ -5,6 +5,7 @@ const errorSchema = {
   properties: {
     success: { type: 'boolean' },
     error: { type: 'string' },
+    requestId: { type: 'string', description: '与响应头 X-Request-Id 一致，反馈问题时报这个编号' },
   },
 }
 
@@ -139,9 +140,6 @@ export const openapi = {
     '/books/slug/{slug}': {
       get: { summary: '按分享 token 获取书籍', responses: { 200: { description: 'OK' }, 404: { description: '链接失效' } } },
     },
-    '/books/claim-legacy': {
-      post: { summary: '把 owner_id 为空的旧书归属到当前 owner', responses: { 200: { description: 'OK' } } },
-    },
     '/upload': {
       post: {
         summary: '上传图片',
@@ -200,7 +198,14 @@ export const openapi = {
               schema: {
                 type: 'object',
                 required: ['story'],
-                properties: { story: { type: 'string', maxLength: 500 } },
+                properties: {
+                  story: { type: 'string', maxLength: 500 },
+                  base: {
+                    type: 'string',
+                    maxLength: 500,
+                    description: '动笔时服务端上的文字。带上它即为条件写入：服务端文字已不是 base 时返回 409，不会覆盖。',
+                  },
+                },
               },
             },
           },
@@ -208,7 +213,7 @@ export const openapi = {
         responses: {
           200: { description: '更新成功' },
           400: { description: '参数错误' },
-          409: { description: '状态不允许' },
+          409: { description: '状态不允许，或基准已过期（家人先改过）' },
           410: { description: '草稿已过期' },
         },
       },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, lazy, Suspense } from 'react'
+import { useCallback, useEffect, lazy, Suspense, useMemo } from 'react'
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useStore } from './hooks/useStore'
@@ -9,6 +9,7 @@ import { ROUTES, ROUTE_PATHS } from './lib/constants'
 import { booksApi } from './lib/api'
 import { mapBook } from './lib/mappers'
 import { DEMO_BOOK } from './lib/demo'
+import type { Book } from './types'
 
 type NavigatePage = (route: string, bookId?: string) => void
 
@@ -24,9 +25,19 @@ function PageLoader() {
   return <div className="grid min-h-screen place-items-center bg-canvas text-moss" role="status">正在打开旧时光…</div>
 }
 
+// 恢复联网后自动重新读取：断网时显示的是本机缓存或错误页，
+// 网回来了不该等老人自己去找「再试一次」。
+function useOnlineRefetch(refetch: () => unknown, active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const onOnline = () => { void refetch() }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [active, refetch])
+}
+
 function BooksHomeRoute({ onNavigate }: { onNavigate: NavigatePage }) {
   const setBooks = useStore((state) => state.setBooks)
-  const loadBooks = useStore((state) => state.loadBooks)
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['books'],
     queryFn: async () => {
@@ -35,10 +46,13 @@ function BooksHomeRoute({ onNavigate }: { onNavigate: NavigatePage }) {
       return [first, ...rest].flatMap((result) => result.data.map(mapBook))
     },
     refetchOnMount: 'always',
+    // 失败一次就停：书架已经先用本机缓存渲染出来了，不该让老人对着转圈等 4 次超时
+    // （阅读器打开书也是 retry: false）。恢复联网会自动重读，页面上也有「重新读取」。
+    retry: false,
   })
+  useOnlineRefetch(refetch, isError)
 
   useEffect(() => { if (data) setBooks(data) }, [data, setBooks])
-  useEffect(() => { if (isError && !data) void loadBooks() }, [data, isError, loadBooks])
 
   return <HomePage onNavigate={onNavigate} shelfPending={isPending} retryShelf={isError ? () => void refetch() : undefined} />
 }
@@ -68,13 +82,30 @@ function OwnedReaderRoute({ onNavigate, sharing }: { onNavigate: NavigatePage; s
     retry: false,
     refetchOnMount: 'always',
   })
-  const book = demo ? DEMO_BOOK : data
+  useOnlineRefetch(refetch, isError)
 
-  if (!id || isError) return <ReaderError onNavigate={onNavigate} retry={id ? () => void refetch() : undefined} />
+  // 断网兜底：书架会把整本书（含故事文本）持久化到 localStorage。
+  // 服务端打不开时先显示本机缓存的版本，避免"网一断，自己的书都打不开"。
+  const cached = useMemo(() => (demo || !id || data ? undefined : readCachedBook(id)), [demo, id, data])
+  const book = demo ? DEMO_BOOK : data ?? cached
+
+  if (!id || (isError && !book)) return <ReaderError onNavigate={onNavigate} retry={id ? () => void refetch() : undefined} />
   if (isPending && !book) return <PageLoader />
   if (!book) return <ReaderError onNavigate={onNavigate} />
   if (sharing) return <SharePage key={book.id} book={book} onNavigate={onNavigate} />
-  return <ReaderPage key={book.id} book={book} onNavigate={onNavigate} />
+  return <ReaderPage key={book.id} book={book} onNavigate={onNavigate} offline={isError} onRetry={() => void refetch()} />
+}
+
+function readCachedBook(id: string): Book | undefined {
+  const inStore = useStore.getState().books.find((item) => item.id === id)
+  if (inStore) return inStore
+  try {
+    const stored = localStorage.getItem('oldtime-books')
+    if (!stored) return undefined
+    return (JSON.parse(stored) as Book[]).find((item) => item.id === id)
+  } catch {
+    return undefined
+  }
 }
 
 function SharedReaderRoute({ onNavigate }: { onNavigate: NavigatePage }) {
@@ -86,6 +117,7 @@ function SharedReaderRoute({ onNavigate }: { onNavigate: NavigatePage }) {
     retry: false,
     refetchOnMount: 'always',
   })
+  useOnlineRefetch(refetch, isError)
 
   if (isPending) return <PageLoader />
   if (isError || !data) return <ReaderError shared onNavigate={onNavigate} retry={() => void refetch()} />
@@ -95,6 +127,7 @@ function SharedReaderRoute({ onNavigate }: { onNavigate: NavigatePage }) {
 export default function App() {
   const navigate = useNavigate()
   const toast = useStore((state) => state.toast)
+  const toastDuration = useStore((state) => state.toastDuration)
   const go = useCallback<NavigatePage>((route, bookId) => {
     const id = bookId ?? useStore.getState().activeBookId
     const path = ROUTE_PATHS[route] || ROUTE_PATHS[ROUTES.HOME]
@@ -103,6 +136,11 @@ export default function App() {
       : path)
     window.scrollTo({ top: 0 })
   }, [navigate])
+
+  // 恢复本机草稿：手机被杀进程后回来，照片和故事还在
+  useEffect(() => {
+    void useStore.getState().hydrateDraft()
+  }, [])
 
   return (
     <ErrorBoundary>
@@ -123,7 +161,7 @@ export default function App() {
             <Route path="*" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
           </Routes>
         </Suspense>
-        {toast && <Toast message={toast} onClose={() => useStore.setState({ toast: '' })} />}
+        {toast && <Toast message={toast} duration={toastDuration} onClose={() => useStore.setState({ toast: '' })} />}
       </main>
     </ErrorBoundary>
   )

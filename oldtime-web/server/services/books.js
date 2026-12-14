@@ -86,7 +86,6 @@ export function createBook(db, ownerId, input) {
   }
 
   const bookId = uuid()
-  const archiveNo = createArchiveNo(db)
   const shareToken = createShareToken()
   const coverImage = input.coverImageUrl || pages[0]?.imageUrl || ''
   const insertBook = db.prepare(`
@@ -102,6 +101,8 @@ export function createBook(db, ownerId, input) {
     if (ownerId) {
       db.prepare('INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)').run(ownerId, ownerName)
     }
+    // 档案编号在写锁内取，避免并发建书撞 UNIQUE 报 500
+    const archiveNo = createArchiveNo(db)
     insertBook.run(
       bookId,
       ownerId || null,
@@ -129,12 +130,11 @@ export function createBook(db, ownerId, input) {
         String(page.polishedStory || '').trim()
       )
     })
-  })()
-
-  attachAssetsToBook(db, bookId, [
-    coverImage,
-    ...pages.flatMap((page) => [page.imageUrl, page.thumbnailUrl, page.audioUrl]),
-  ])
+    attachAssetsToBook(db, bookId, [
+      coverImage,
+      ...pages.flatMap((page) => [page.imageUrl, page.thumbnailUrl, page.audioUrl]),
+    ], ownerId)
+  }).immediate()
 
   return getBook(db, bookId, ownerId)
 }

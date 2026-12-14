@@ -2,6 +2,8 @@
    常量配置 — 消除所有魔法数字和硬编码字符串
    ═══════════════════════════════════════════════════════════════ */
 
+import { IS_SITES } from './config'
+
 // 应用配置
 export const APP_NAME = '旧时光'
 export const APP_NAME_EN = 'OldTime'
@@ -11,8 +13,10 @@ export const APP_DESCRIPTION = '让每一位老人都能拥有一本值得珍藏
 // 限制
 export const MAX_PHOTOS = 12
 export const MAX_VIDEOS = 10
+// 照片在浏览器里压缩后再上传，原图上限宽松；视频不做转码，按后端实际容量拦截
 export const MAX_PHOTO_SIZE_MB = 50
-export const MAX_VIDEO_SIZE_MB = 200
+export const MAX_VIDEO_SIZE_MB = IS_SITES ? 10 : 200
+export const MAX_AUDIO_SIZE_MB = IS_SITES ? 10 : 20
 export const MAX_OWNER_NAME_LENGTH = 20
 export const MAX_BOOK_TITLE_LENGTH = 50
 export const MAX_STORY_LENGTH = 500
@@ -43,9 +47,6 @@ export const ROUTE_PATHS: Record<string, string> = {
   [ROUTES.SHARE]: '/share',
 }
 
-// 存储键
-export const STORAGE_KEY = 'oldtime-books-v1'
-
 // 文案
 export const TEXTS = {
   EMPTY_COLLECTION: '还没有藏品',
@@ -69,22 +70,4 @@ export const THEMES = {
   YEARS_GOLD: 'years_gold',
   OCEAN_BLUE: 'ocean_blue',
   FAMILY_WARMTH: 'family_warmth',
-} as const
-
-// 颜色
-export const COLORS = {
-  PRIMARY: '#E5A363',
-  PRIMARY_LIGHT: '#F0B378',
-  PRIMARY_DARK: '#C65B41',
-  ACCENT: '#E5A363',
-  GOLD: '#A8874C',
-  TEXT_PRIMARY: '#F5EEE4',
-  TEXT_SECONDARY: '#C9BFB2',
-  TEXT_TERTIARY: '#A2968A',
-  BG_PAGE: '#0D0B09',
-  BG_CARD: '#181410',
-  BORDER: '#2E2822',
-  SUCCESS: '#7FA37A',
-  WARNING: '#E5A363',
-  ERROR: '#C65B41',
 } as const

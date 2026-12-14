@@ -143,7 +143,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                 return (
                   <li key={item.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
                     <div className="relative aspect-[4/3] overflow-hidden bg-soft">
-                      <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="size-full object-cover" />
+                      <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="size-full object-cover" decoding="async" />
                       {index === 0 && <span className="absolute left-2 top-2 rounded-md bg-moss px-2.5 py-1 text-sm font-medium text-surface">封面</span>}
                       {item.type === 'video' && (
                         <span className="absolute bottom-2 right-2 flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-2 tabular-nums text-ink">

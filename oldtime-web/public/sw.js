@@ -1,65 +1,98 @@
-const CACHE_NAME = 'oldtime-v5'
-const STATIC_ASSETS = [
+/* 旧时光 Service Worker
+   - 页面导航：网络优先，断网回退到缓存的首页外壳
+   - 带哈希的构建产物：缓存优先（文件名变了才会重新拉）
+   - 图标 / manifest：缓存优先 + 后台更新
+   - /api、/functions、/uploads：永远走网络，不缓存用户内容 */
+const VERSION = 'oldtime-v7'
+const SHELL = [
   '/',
   '/index.html',
+  '/manifest.json',
+  '/favicon.svg',
+  '/icons/icon-180.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
 ]
 
-// 安装 — 缓存静态资源
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS)
-    })
+    caches
+      .open(VERSION)
+      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting()),
   )
-  self.skipWaiting()
 })
 
-// 激活 — 清理旧缓存
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      )
-    })
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
   )
-  self.clients.claim()
 })
 
-// 拦截请求 — 网络优先，缓存降级
-self.addEventListener('fetch', (event) => {
-  // 跳过非 GET 请求
-  if (event.request.method !== 'GET') return
+function isBypassed(url) {
+  return (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/functions/') ||
+    url.pathname.startsWith('/uploads/')
+  )
+}
 
-  // 跳过 API 请求
-  if (event.request.url.includes('/api/')) return
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin || isBypassed(url)) return
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          // 只缓存正常的 HTML 外壳：登录跳转页、网关错误页不能污染离线缓存
+          const type = response.headers.get('content-type') || ''
+          if (response.ok && type.includes('text/html')) {
+            const copy = response.clone()
+            caches.open(VERSION).then((cache) => cache.put('/index.html', copy))
+          }
+          return response
+        })
+        .catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/'))),
+    )
+    return
+  }
+
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone()
+              caches.open(VERSION).then((cache) => cache.put(request, copy))
+            }
+            return response
+          }),
+      ),
+    )
+    return
+  }
 
   event.respondWith(
-    fetch(event.request, { cache: event.request.mode === 'navigate' ? 'no-store' : 'default' })
-      .then((response) => {
-        // 缓存成功的响应
-        if (response.ok) {
-          const responseClone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone)
-          })
-        }
-        return response
-      })
-      .catch(() => {
-        // 网络失败时使用缓存
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse
+    caches.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone()
+            caches.open(VERSION).then((cache) => cache.put(request, copy))
           }
-          // 如果是页面请求，返回离线页面
-          if (event.request.mode === 'navigate') {
-            return caches.match('/')
-          }
-          return new Response('离线状态', { status: 503 })
+          return response
         })
-      })
+        .catch(() => cached)
+      return cached || network
+    }),
   )
 })
