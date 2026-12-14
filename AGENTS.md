@@ -191,3 +191,19 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 - 发布前必须确认工作区干净、HEAD 就是要发布的提交；两个会话不要同时改同一个目录。
 - 仓库里没有 `*.qoder.site` 站点描述文件，发布方只能用自己的账号找站点，找不到要向用户要站点 ID。
 - 站点当前是公开访问，未经用户明确指示不要改访问策略。
+
+## 交接指令（切换 agent 时直接复制这一段）
+
+用户会在多个有额度的 agent 之间轮换，每次都贴同一段；agent 照做即可，不需要用户再解释背景。
+
+```
+接手「旧时光 OldTime」，把它做成商业级产品：仓库 D:\My_APP，分支 codex/oldtime-redesign（已推送）。
+先读 AGENTS.md、docs/WEB_STRATEGY.md 第 0 节、docs/OPTIMIZATION_LOG.md、docs/ENGINEERING.md，
+再跑 cd oldtime-web && npm run lint && npm run test:all && npm run build 确认基线全绿（单元 23 + Express 26 + 云端 17）。
+目标：打开站点第一眼就要像成熟的商业软件——排版、动效、质感、加载和细节反馈都到位，并且要加新功能（不再只做加固）。
+每批改完在浏览器里实际看效果，然后提交并推送到 codex/oldtime-redesign，
+并在 docs/OPTIMIZATION_LOG.md 末尾追加本批记录（改了什么、怎么验证、还剩什么），让下一个 agent 能接上。
+如果工作区有上一个 agent 留下的未提交改动，先读懂再决定保留或提交，不要直接丢弃。
+不要自己发布站点：发布时把 AGENTS.md「发布与账户分工」里那段指令贴给 Qoder CN 的小黄鸭 Bot；不要动线上数据。
+这三件事等我拍板：TLS 私钥轮换与重写 git 历史、站点归属、是否发布。
+```
