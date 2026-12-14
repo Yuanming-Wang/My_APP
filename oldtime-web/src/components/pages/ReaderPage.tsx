@@ -82,26 +82,35 @@ function Cover({ book, printable = false, onStart }: { book: Book; printable?: b
 
 function Chapter({ page, large, printable = false }: { page: BookPage; large?: boolean; printable?: boolean }) {
   const photos = page.mediaType === 'video' ? page.thumbnailUrl : page.mediaUrl
+  // 屏幕上：照片四周留纸边、压一道细线，像贴在书页上的一张照片；打印时保持满幅更好排
+  const frame = printable ? '' : 'px-3 pt-3 sm:px-6 sm:pt-6'
   return (
     <article className="overflow-hidden rounded-card bg-paper shadow-page">
       {page.mediaType === 'video' && !printable ? (
-        <BookVideo src={page.mediaUrl} poster={page.thumbnailUrl} className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain" fallbackClassName="mx-auto min-h-56 w-full" />
+        <div className={frame}>
+          <BookVideo src={page.mediaUrl} poster={page.thumbnailUrl} className="mx-auto max-h-[560px] w-full rounded-[4px] bg-paper-soft object-contain" fallbackClassName="mx-auto min-h-56 w-full" />
+        </div>
       ) : photos && (printable ? (
         // 打印区不做失败占位：宁可留白，也不能把「没有加载出来」印进书里
         <img src={photos} alt={page.chapterTitle || '回忆照片'} loading="lazy" decoding="async" className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain" />
       ) : (
-        <BookImage
-          src={photos}
-          alt={page.chapterTitle || '回忆照片'}
-          className="mx-auto max-h-[560px] w-full bg-paper-soft object-contain"
-          loading="eager"
-          decoding="async"
-          fallbackClassName="mx-auto min-h-56 w-full"
-        />
+        <div className={frame}>
+          <BookImage
+            src={photos}
+            alt={page.chapterTitle || '回忆照片'}
+            className="mx-auto max-h-[560px] w-full rounded-[4px] bg-paper-soft object-contain"
+            loading="eager"
+            decoding="async"
+            fallbackClassName="mx-auto min-h-56 w-full"
+          />
+        </div>
       ))}
       <div className="px-6 py-8 sm:px-12 sm:py-12">
-        <p className="text-sm font-medium tracking-[0.18em] text-paper-accent">第 {page.pageIndex} 篇</p>
-        <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-snug text-paper-ink sm:text-4xl">{page.chapterTitle}</h1>
+        <div className="flex items-center gap-3">
+          <p className="numeral text-sm">第 {page.pageIndex} 篇</p>
+          <span aria-hidden="true" className="h-px flex-1 bg-paper-line" />
+        </div>
+        <h1 className="mt-3 break-words font-serif text-3xl font-semibold leading-snug text-paper-ink sm:text-4xl">{page.chapterTitle}</h1>
         {(page.polishedStory || page.rawStory) && (
           <p className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${large ? 'text-[25px]' : 'text-xl'}`}>
             {page.polishedStory || page.rawStory}
@@ -115,21 +124,34 @@ function Chapter({ page, large, printable = false }: { page: BookPage; large?: b
             <BookAudio src={page.audioUrl} label="播放原声讲述" className="w-full max-w-md" />
           </div>
         ))}
-        <p className="mt-8 text-center text-sm tabular-nums text-paper-muted">— {page.pageIndex} —</p>
+        <p className="mt-8 text-center text-sm tabular-nums tracking-[0.2em] text-paper-muted">— {page.pageIndex} —</p>
       </div>
     </article>
   )
 }
 
 function Certificate({ book }: { book: Book }) {
+  const meta = [book.archiveNo, book.createdAt].filter(Boolean)
   return (
-    <section className="rounded-card bg-paper px-4 py-10 shadow-page sm:px-10 sm:py-16">
-      <div className="mx-auto max-w-2xl border border-paper-line px-6 py-12 text-center sm:px-12 sm:py-16">
-        <p className="text-base font-medium tracking-[0.18em] text-paper-accent">旧时光</p>
-        <h1 className="mt-3 font-serif text-4xl font-semibold text-paper-ink">收藏证书</h1>
-        <p className="mx-auto mt-7 max-w-lg break-words border-t border-paper-line pt-6 font-serif text-2xl text-paper-ink">《{book.title}》</p>
-        <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
-        <p className="mt-6 text-base text-paper-accent">{[book.archiveNo, book.createdAt].filter(Boolean).join(' · ')}</p>
+    <section className="rounded-card bg-paper px-4 py-10 shadow-page sm:px-10 sm:py-14">
+      {/* 双线压边：外粗内细，像证书的压印边框 */}
+      <div className="mx-auto max-w-2xl border border-paper-accent/40 p-2 sm:p-3">
+        <div className="flex min-h-[420px] flex-col items-center justify-center border border-paper-line px-6 py-12 text-center sm:px-12 sm:py-16">
+          <span
+            aria-hidden="true"
+            className="relative grid size-12 place-items-center rounded-[10px] bg-ink text-paper print:hidden"
+          >
+            <span className="pointer-events-none absolute inset-[3px] rounded-[7px] border border-paper/30" />
+            <BookOpen size={22} strokeWidth={1.7} />
+          </span>
+          <p className="mt-5 text-sm font-medium tracking-[0.32em] text-paper-accent">旧时光</p>
+          <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[0.08em] text-paper-ink sm:text-[42px]">收藏证书</h1>
+          <span aria-hidden="true" className="mt-6 h-px w-16 bg-paper-accent/50" />
+          <p className="mx-auto mt-7 max-w-lg break-words font-serif text-2xl text-paper-ink sm:text-[28px]">《{book.title}》</p>
+          <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
+          {book.ownerName && <p className="mt-7 text-base text-paper-ink">{book.ownerName} 珍藏</p>}
+          {meta.length > 0 && <p className="mt-2 text-sm tabular-nums tracking-[0.12em] text-paper-accent">{meta.join(' · ')}</p>}
+        </div>
       </div>
     </section>
   )
