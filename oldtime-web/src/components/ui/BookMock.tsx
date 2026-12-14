@@ -1,0 +1,41 @@
+import { BookOpen } from 'lucide-react'
+import { cn } from '../../lib/utils'
+
+interface BookMockProps {
+  coverUrl?: string
+  title: string
+  caption?: string
+  className?: string
+}
+
+/**
+ * 实体册子：封面 + 书脊 + 纸口，纯 CSS 拼出来（样式在 index.css 的 .book3d 系列）。
+ * 首页主视觉和阅读器封面页共用这一套——首页看到的那本书，就是打开后真正拿到的那本。
+ */
+export function BookMock({ coverUrl, title, caption = '家庭纪念册', className }: BookMockProps) {
+  return (
+    <div className={cn('book-stage', className)}>
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-4 left-[8%] right-[10%] h-7 rounded-full bg-ink/25 blur-xl" />
+      <div className="book3d">
+        <div className="book3d__back" aria-hidden="true" />
+        <div className="book3d__top" aria-hidden="true" />
+        <div className="book3d__spine" aria-hidden="true" />
+        <div className="book3d__cover">
+          {coverUrl ? (
+            <img src={coverUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <div className="grid size-full place-items-center bg-paper-soft text-paper-accent">
+              <BookOpen size={56} strokeWidth={1} />
+            </div>
+          )}
+          {/* 压边：金色细线，和藏品编号同一族 */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[6px] border border-gold/55" />
+          <div className="absolute inset-x-3.5 bottom-3.5 rounded-[6px] bg-paper/95 px-3.5 py-2.5 shadow-sm">
+            <p className="line-clamp-2 font-serif text-[16px] font-semibold leading-snug text-paper-ink">{title}</p>
+            <p className="mt-0.5 text-[12px] tracking-[0.12em] text-paper-muted">{caption}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

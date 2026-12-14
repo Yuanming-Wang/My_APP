@@ -6,6 +6,7 @@ import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
 import { BookEditor } from '../books/BookEditor'
 import { BookAudio, BookImage, BookVideo } from '../ui/BookMedia'
+import { BookMock } from '../ui/BookMock'
 import { Button } from '../ui/Button'
 
 /**
@@ -13,22 +14,56 @@ import { Button } from '../ui/Button'
  * 所有纸面上的文字一律用 paper-* 色，不要用 ink-*（那是给深色界面用的）。
  */
 
-function Cover({ book, printable = false }: { book: Book; printable?: boolean }) {
+/**
+ * 封面页：屏幕上是一本立着的册子加一页版权信息（首页主视觉看到的那本书，就是打开后的这一本）；
+ * 打印时仍用左右两栏的平面版式，A4 上更好排。
+ */
+function Cover({ book, printable = false, onStart }: { book: Book; printable?: boolean; onStart?: () => void }) {
+  if (!printable) {
+    return (
+      <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] lg:gap-14">
+        <BookMock
+          coverUrl={book.coverImageUrl}
+          title={book.title}
+          caption={book.isDemo ? '家庭纪念册 · 样书' : '家庭纪念册'}
+          className="mx-auto w-full max-w-[320px]"
+        />
+        <div>
+          <p className="numeral text-sm">{book.archiveNo || (book.isDemo ? '样书' : '家庭纪念册')}</p>
+          <h1 className="mt-3 break-words font-serif text-[clamp(2.2rem,4.4vw,3.4rem)] font-semibold leading-tight tracking-tight text-ink">{book.title}</h1>
+          {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-ink-soft">{book.subtitle}</p>}
+          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5 text-base">
+            {book.ownerName && (
+              <div>
+                <dt className="text-ink-muted">珍藏</dt>
+                <dd className="mt-1 break-words text-ink">{book.ownerName}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-ink-muted">篇幅</dt>
+              <dd className="mt-1 text-ink">{book.pages.length} 篇</dd>
+            </div>
+            {book.archiveNo && (
+              <div>
+                <dt className="text-ink-muted">编号</dt>
+                <dd className="mt-1 break-words text-ink">{book.archiveNo}</dd>
+              </div>
+            )}
+          </dl>
+          {onStart && book.pages.length > 0 && (
+            <div className="mt-9">
+              <Button size="lg" onClick={onStart}>开始翻阅</Button>
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className="overflow-hidden rounded-card bg-paper shadow-page lg:grid lg:grid-cols-[1.05fr_0.95fr]">
       {book.coverImageUrl ? (
-        // 打印区不做失败占位：宁可留白，也不能把「没有加载出来」印进书里
-        printable ? (
-          <img src={book.coverImageUrl} alt="纪念册封面照片" className="aspect-[4/3] w-full bg-paper-soft object-cover lg:aspect-auto lg:h-full" />
-        ) : (
-          <BookImage
-            src={book.coverImageUrl}
-            alt="纪念册封面照片"
-            className="aspect-[4/3] w-full bg-paper-soft object-cover lg:aspect-auto lg:h-full"
-            fallbackClassName="aspect-[4/3] w-full lg:aspect-auto lg:h-full"
-            message="封面照片暂时没有加载出来。"
-          />
-        )
+        <img src={book.coverImageUrl} alt="纪念册封面照片" className="aspect-[4/3] w-full bg-paper-soft object-cover lg:aspect-auto lg:h-full" />
       ) : (
         <div className="grid min-h-56 place-items-center bg-paper-soft text-paper-accent"><BookOpen size={64} strokeWidth={1} /></div>
       )}
@@ -266,7 +301,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
 
           <div className="min-w-0">
             <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className="page-enter touch-pan-y">
-              {index === 0 ? <Cover book={book} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
+              {index === 0 ? <Cover book={book} onStart={() => turn(1)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
             </div>
 
             <nav aria-label="翻页" className="mt-5 flex items-center justify-between gap-2 rounded-card border border-line bg-surface p-2">
