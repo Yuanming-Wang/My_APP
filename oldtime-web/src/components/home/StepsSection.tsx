@@ -26,14 +26,14 @@ const STEPS = [
  */
 export function StepsSection() {
   return (
-    <section id="how" className="mx-auto max-w-[1280px] scroll-mt-20 px-5 py-24 sm:px-10 sm:py-32" aria-labelledby="how-title">
+    <section id="how" className="mx-auto max-w-[1280px] scroll-mt-20 px-5 pb-16 pt-24 sm:px-10 sm:pb-20 sm:pt-28" aria-labelledby="how-title">
       <Reveal>
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-b border-line pb-9">
           <div>
             <p className="numeral text-sm">怎么做</p>
             <h2 id="how-title" className="mt-3 font-serif text-[clamp(2.2rem,4.2vw,3.4rem)] font-medium leading-tight">三步，做完一本</h2>
           </div>
-          <p className="max-w-[22rem] text-[17px] leading-relaxed text-ink-soft">不用注册，也不用学软件。做过一次，就会做第二本。</p>
+          <p className="max-w-[22rem] text-balance text-[17px] leading-relaxed text-ink-soft">不用注册，也不用学软件。做过一次，就会做第二本。</p>
         </div>
       </Reveal>
 

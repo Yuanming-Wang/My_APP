@@ -241,7 +241,8 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
           ) : !retryShelf && (
             /* 空书架不是一只空盒子：摆一本样书，让人先看见「做出来是这样」，再决定要不要开始 */
             <div className="mt-8 grid items-center gap-8 overflow-hidden rounded-module border border-line bg-surface p-6 sm:p-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14 lg:p-12">
-              <div className="grid min-h-[240px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[320px]">
+              {/* 样书站在和首屏、阅读器封面同一个深色舞台上：全站的「册子」都出现在同一个场景里 */}
+              <div className="grain grain-dark grid min-h-[240px] place-items-center rounded-[20px] bg-stage p-6 sm:min-h-[320px]">
                 <BookMock coverUrl={DEMO_BOOK.coverImageUrl} title={DEMO_BOOK.title} caption="样书" className="w-full max-w-[190px] sm:max-w-[210px]" />
               </div>
               <div>
