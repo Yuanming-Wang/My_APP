@@ -166,3 +166,19 @@ netstat -an | findstr 3001
 # 备份数据库（建议配成每天一次的计划任务）
 cd C:\oldtime && npm run db:backup -- --keep=14
 ```
+
+## 发布与账户分工
+
+- 线上站点 oldtime-memoir（`https://oldtime-memoir-kpgzb3zqblz.qoder.zone`）由桌面端 **Qoder CN** 账号发布，其他账号 `list_sites` 看不到它。
+- **优化、测试、提交、推送**在额度充足的账号里做：目录 `D:\My_APP`，分支 `codex/oldtime-redesign`。
+- **发布只交给 Qoder CN 的 Bot**，其他 agent 不要自己尝试发布。Qoder CN 额度很少，只让它发布，不要让它做优化。
+- 让别的 agent 指挥发布时，只发下面这段最小指令，不讲流程：
+
+  ```
+  指挥 Qoder CN 的 Bot：把 D:\My_APP 分支 codex/oldtime-redesign 的当前提交发布到站点 oldtime-memoir。
+  只发布，不改代码、不动数据库和线上数据、不改访问策略；找不到站点或工作区有未提交改动，就先问我。发布完报站点地址和 action id。
+  ```
+
+- 发布前必须确认工作区干净、HEAD 就是要发布的提交；两个会话不要同时改同一个目录。
+- 仓库里没有 `*.qoder.site` 站点描述文件，发布方只能用自己的账号找站点，找不到要向用户要站点 ID。
+- 站点当前是公开访问，未经用户明确指示不要改访问策略。
