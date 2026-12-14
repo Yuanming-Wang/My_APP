@@ -171,7 +171,7 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 
 - 线上站点 oldtime-memoir（`https://oldtime-memoir-kpgzb3zqblz.qoder.zone`）由桌面端 **Qoder CN** 账号发布，其他账号 `list_sites` 看不到它。
 
-  ![桌面上的两个 Qoder 账号，发布用的是右边的 Qoder CN](docs/assets/qoder-accounts.png)
+  ![桌面上的两个图标：左边 Qoder 是当前这个工作区（在这里优化），右边 Qoder CN 是发布账号](docs/assets/qoder-accounts.png)
 - **优化、测试、提交、推送**在额度充足的账号里做：目录 `D:\My_APP`，分支 `codex/oldtime-redesign`。
 - **发布只交给 Qoder CN 的 Bot**，其他 agent 不要自己尝试发布。Qoder CN 额度很少，只让它发布，不要让它做优化。
 - 让别的 agent 指挥发布时，只发下面这段最小指令，不讲流程：
