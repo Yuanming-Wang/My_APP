@@ -13,6 +13,7 @@ import { SiteFooter } from '../home/SiteFooter'
 import { StepsSection } from '../home/StepsSection'
 import { ArrowLink } from '../ui/ArrowLink'
 import { BookImage } from '../ui/BookMedia'
+import { BookMock } from '../ui/BookMock'
 import { BrandMark } from '../ui/BrandMark'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
@@ -189,17 +190,21 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
               )}
             </>
           ) : !retryShelf && (
-            <div className="mt-8 overflow-hidden rounded-module border border-dashed border-line-strong bg-surface/70 px-6 py-16 text-center">
-              <span className="mx-auto grid size-16 place-items-center rounded-full bg-moss-soft text-moss">
-                <BookOpen size={30} strokeWidth={1.4} aria-hidden="true" />
-              </span>
-              <h3 className="mt-6 font-serif text-2xl font-semibold sm:text-3xl">{hasDraft ? '手边还有一本在做' : '这里会收着你的纪念册'}</h3>
-              <p className="mx-auto mt-3 max-w-md text-[18px] leading-relaxed text-ink-soft">
-                {hasDraft ? '回到制作页，接着整理照片和故事。' : '从一张照片开始，做一本属于你的书。'}
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
-                <Button size="lg" onClick={create}>{hasDraft ? '继续制作' : '开始制作'}</Button>
-                <ArrowLink onClick={openDemo}>先翻翻样书</ArrowLink>
+            /* 空书架不是一只空盒子：摆一本样书，让人先看见「做出来是这样」，再决定要不要开始 */
+            <div className="mt-8 grid items-center gap-8 overflow-hidden rounded-module border border-line bg-surface p-6 sm:p-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14 lg:p-12">
+              <div className="grid min-h-[240px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[320px]">
+                <BookMock coverUrl={DEMO_BOOK.coverImageUrl} title={DEMO_BOOK.title} caption="样书" className="w-full max-w-[190px] sm:max-w-[210px]" />
+              </div>
+              <div>
+                <p className="numeral text-sm">还没有做好的书</p>
+                <h3 className="mt-3 font-serif text-2xl font-semibold sm:text-3xl">{hasDraft ? '手边还有一本在做' : '这里会收着你的纪念册'}</h3>
+                <p className="mt-3 max-w-md text-[18px] leading-relaxed text-ink-soft">
+                  {hasDraft ? '回到制作页，接着整理照片和故事。' : '从一张照片开始，做一本属于你的书。左边这本样书，就是做完之后的样子。'}
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
+                  <Button size="lg" onClick={create}>{hasDraft ? '继续制作' : '开始制作'}</Button>
+                  <ArrowLink onClick={openDemo}>先翻翻样书</ArrowLink>
+                </div>
               </div>
             </div>
           )}

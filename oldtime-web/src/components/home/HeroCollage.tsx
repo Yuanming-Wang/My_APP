@@ -2,14 +2,15 @@ import { DEMO_BOOK, HERO_IMAGE } from '../../lib/demo'
 import { BookMock } from '../ui/BookMock'
 
 /**
- * 首屏主视觉：一张生活照 + 一本有厚度的册子。
- * 册子用纯 CSS 的封面、书脊、纸口拼出来，材质只有纸和布面，不发光、不做金属质感。
+ * 首屏主视觉：一本立着的册子站在桌面中央，两张家常照片摊在它身后。
+ * 册子是绝对主角（首页看到的就是最后拿到的那本），照片只是告诉人「这是关于人的」。
+ * 材质只有纸和布面：相纸白边、柔和投影，不发光、不做金属质感。
  */
 export function HeroCollage() {
   return (
-    <div className="relative mx-auto w-full max-w-[460px] aspect-[4/5]">
-      {/* 压在后面的生活照：先让人看见「这是关于人的」 */}
-      <figure className="absolute left-0 top-0 w-[82%] -rotate-2 overflow-hidden rounded-[10px] border-[6px] border-surface bg-soft shadow-lift">
+    <div className="relative mx-auto w-full max-w-[500px] aspect-[4/5]">
+      {/* 左后方：老人翻相册 */}
+      <figure className="absolute left-0 top-[3%] w-[58%] -rotate-6 overflow-hidden rounded-[4px] border-[8px] border-surface bg-soft shadow-lift">
         <img
           src={HERO_IMAGE}
           alt="奶奶坐在窗边的木桌前，翻看一本旧相册"
@@ -20,12 +21,23 @@ export function HeroCollage() {
         />
       </figure>
 
-      {/* 压在上面的册子 */}
+      {/* 右后方：样书里的一页 */}
+      <figure className="absolute right-0 top-[20%] w-[46%] rotate-3 overflow-hidden rounded-[4px] border-[8px] border-surface bg-soft shadow-lift">
+        <img
+          src={DEMO_BOOK.pages[1].mediaUrl}
+          alt="一家人围坐在桌边吃饭"
+          width="1400"
+          height="1050"
+          className="aspect-[4/3] w-full object-cover"
+        />
+      </figure>
+
+      {/* 主角：立着的册子 */}
       <BookMock
         coverUrl={DEMO_BOOK.coverImageUrl}
         title={DEMO_BOOK.title}
         caption="家庭纪念册 · 样书"
-        className="absolute bottom-0 right-[3%] w-[60%]"
+        className="absolute bottom-0 left-1/2 w-[66%] max-w-[300px] -translate-x-1/2"
       />
     </div>
   )
