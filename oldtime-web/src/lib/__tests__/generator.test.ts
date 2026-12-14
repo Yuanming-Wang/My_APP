@@ -58,7 +58,7 @@ describe('buildBookPayload', () => {
 describe('buildPageText', () => {
   it('章节号按顺序排，第七页起退回「第N章」', () => {
     expect(buildPageText('故事', 0).chapterTitle).toBe('第一章 · 这一刻')
-    expect(buildPageText('故事', 5).chapterTitle).toBe('第六章 · 这一刻')
+    expect(buildPageText('故事', 5).chapterTitle).toBe('第六章 · 如今回头看')
     expect(buildPageText('故事', 6).chapterTitle).toBe('第7章 · 这一刻')
   })
 
@@ -68,6 +68,14 @@ describe('buildPageText', () => {
     expect(buildPageText('一起吃饭', 1).chapterTitle).toBe('第二章 · 一顿团圆饭')
     expect(buildPageText('公园里散步', 2).chapterTitle).toBe('第三章 · 公园里的笑声')
     expect(buildPageText('孩子长大了', 3).chapterTitle).toBe('第四章 · 家人在身边')
+  })
+
+  // 目录里连着几个同名章节会让老人分不清哪一页是哪一页，所以没关键词时按页序换后缀
+  it('连续多页没有关键词时小标题不重复', () => {
+    const silent = [0, 1, 2, 3, 4, 5].map((i) => buildPageText('   ', i).chapterTitle.split(' · ')[1])
+    const plain = [0, 1, 2, 3, 4, 5].map((i) => buildPageText('故事', i).chapterTitle.split(' · ')[1])
+    expect(new Set(silent).size).toBe(silent.length)
+    expect(new Set(plain).size).toBe(plain.length)
   })
 
   it('正文去掉首尾空白', () => {

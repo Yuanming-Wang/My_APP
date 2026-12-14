@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, BookOpen, CircleAlert, RotateCcw } from 'lucide-react'
+import { ArrowLeft, CircleAlert, RotateCcw } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { Button } from '../ui/Button'
+import { BookMock } from '../ui/BookMock'
 import { PageContainer } from '../layout/PageContainer'
 import { StepRail } from '../layout/StepRail'
 import { TopBar } from '../layout/TopBar'
@@ -45,12 +46,13 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
 
         <div className="mt-9 grid items-center gap-8 rounded-[28px] border border-line bg-surface p-5 sm:p-10 lg:mt-12 lg:grid-cols-[0.85fr_1fr] lg:gap-16 lg:p-12">
           <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px] lg:min-h-[400px]">
-            <div className="relative w-full max-w-[200px] rounded-r-xl border-l-8 border-black/15 bg-moss px-4 pb-5 pt-4 text-surface shadow-book sm:max-w-[224px] sm:px-5 sm:pb-7">
-              <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-sm bg-surface/10">
-                {coverUrl ? <img src={coverUrl} alt="封面照片" className="size-full object-cover" decoding="async" /> : <BookOpen size={34} strokeWidth={1.3} aria-hidden="true" />}
-              </div>
-              <p className="mt-4 break-words font-serif text-lg leading-snug sm:text-xl">{ownerName.trim() || '我的'}纪念册</p>
-            </div>
+            {/* 和首页主视觉、阅读器封面页是同一个册子：装订时看到的就是最后拿到的那本 */}
+            <BookMock
+              coverUrl={coverUrl}
+              title={`${ownerName.trim() || '我的'}纪念册`}
+              caption="家庭纪念册"
+              className="w-full max-w-[200px] sm:max-w-[224px]"
+            />
           </div>
 
           <div>
