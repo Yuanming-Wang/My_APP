@@ -5,7 +5,7 @@
 
 ## 规则
 
-- 只动 `D:\Old_time`；不碰 `D:\ali_tianchi`；未经确认不动 47.99.121.214 线上数据。
+- 只动 `D:\My_APP`；不碰 `D:\ali_tianchi`；未经确认不动 47.99.121.214 线上数据。
 - 每轮只挑当前价值最高的一项，改完必须验证（构建 / lint / 测试 / 实测），再写进本文件。
 - 阶段性批次验收通过后，更新发布到**同一个** Qoder 站点（`oldtime-memoir`）；发布失败只记录原因，不中断优化。
 - 质量标准可测量：性能预算、关键流程回归全绿、控制台零错误。
@@ -1154,7 +1154,7 @@
 1. 本环境的桌面操控是 `omni_device_use`（gcu），不是 `agent-desktop` CLI，上面 1–4 条不适用。PIP 里 Qoder CN 显示未运行、`listWindows` 为空、`getApp` 20 秒超时——不要反复重试，先 `switchDesktop('main')`。这一步第一次会超时，要等用户在桌面授权提示里点允许、确认 Qoder CN 已打开后再调用一次；切过去后 `listApps` → `com.qodercn.app` → `listWindows` 拿窗口 id → `getApp(id, {windowId})`。
 2. 输入框用 `click` + `paste(整段指令)`，「发送消息」就从 disabled 变成可点，不需要 `set-value` 再敲空格。
 3. 屏幕共享会被暂停（`CU_PAUSED: Wait for explicit user resume`），暂停期间所有 gcu 调用都失败。发布已经用哈希确认成功，就不要再为了读 Bot 的回话去等恢复。
-4. Bot 在自己的会话目录用 `git archive HEAD` 建干净副本构建，不碰 `D:\Old_time`；发版期间仍然不要改仓库。
+4. Bot 在自己的会话目录用 `git archive HEAD` 建干净副本构建，不碰 `D:\My_APP`；发版期间仍然不要改仓库。
 
 还剩什么：功能补齐里还差协作的实时状态与通知、留言、按住说话的手势、3 套主题、BGM；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上断网验证过。
 
