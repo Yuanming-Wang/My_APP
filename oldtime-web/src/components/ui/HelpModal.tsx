@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid'
 import { Link2, MessageSquare, Phone, Plus, Trash2 } from 'lucide-react'
 import { Button } from './Button'
 import { Modal } from './Modal'
+import { ShareQr } from './ShareQr'
 import { draftsApi } from '../../lib/api'
 import { uploadDraftMedia } from '../../lib/media'
 import type { UploadedMedia } from '../../lib/media'
@@ -220,10 +221,19 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                 </p>
               </div>
               {shareUrl && (
-                <label className="block text-base text-ink">
-                  协作链接
-                  <input readOnly value={shareUrl} onFocus={(event) => event.target.select()} className="input mt-1" />
-                </label>
+                <div className="rounded-xl border border-line bg-surface p-4">
+                  <label className="block text-base text-ink">
+                    协作链接
+                    <input readOnly value={shareUrl} onFocus={(event) => event.target.select()} className="input mt-1" />
+                  </label>
+                  {/* 老人不会复制链接：当面让家人扫一扫最省事 */}
+                  <div className="mt-4 flex flex-col items-center gap-2 text-center">
+                    <div className="overflow-hidden rounded-xl bg-white p-1">
+                      <ShareQr url={shareUrl} label="协作邀请二维码" className="h-40 w-40" />
+                    </div>
+                    <p className="text-base text-ink-soft">家人用手机相机或微信扫一扫，就能打开这个链接帮您写。</p>
+                  </div>
+                </div>
               )}
               <Button className="w-full" size="lg" loading={creating} icon={<Link2 size={18} />} onClick={() => void createDraftAndShare()}>
                 {creating

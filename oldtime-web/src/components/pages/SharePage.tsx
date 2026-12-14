@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Check, ExternalLink, Link2, QrCode, Share2 } from 'lucide-react'
 import type { Book } from '../../types'
 import { useStore } from '../../hooks/useStore'
@@ -6,18 +6,7 @@ import { PageContainer } from '../layout/PageContainer'
 import { TopBar } from '../layout/TopBar'
 import { Button } from '../ui/Button'
 import { ROUTES } from '../../lib/constants'
-import { generateQrMatrix } from '../../lib/qrcode'
-
-function ShareQr({ url }: { url: string }) {
-  const matrix = useMemo(() => generateQrMatrix(url), [url])
-  const size = matrix.length + 8
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-48 w-48" shapeRendering="crispEdges" role="img" aria-label="纪念册分享二维码">
-      <rect width={size} height={size} fill="#fff" />
-      <path d={matrix.flatMap((row, y) => row.flatMap((dark, x) => dark ? `M${x + 4},${y + 4}h1v1h-1z` : [])).join('')} fill="#26251f" />
-    </svg>
-  )
-}
+import { ShareQr } from '../ui/ShareQr'
 
 export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route: string, bookId?: string) => void }) {
   const [copied, setCopied] = useState(false)
@@ -80,7 +69,7 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
             </div>
             <div className="flex flex-col items-center rounded-2xl border border-moss/15 bg-moss-soft p-5 text-center sm:p-7">
               <h2 className="flex items-center gap-2 font-medium text-moss"><QrCode size={21} /> 分享二维码</h2>
-              <div className="mt-4 overflow-hidden rounded-xl bg-white"><ShareQr url={url} /></div>
+              <div className="mt-4 overflow-hidden rounded-xl bg-white"><ShareQr url={url} label="纪念册分享二维码" /></div>
               <p className="mt-4 text-base text-ink-soft">用手机相机或微信扫一扫</p>
             </div>
           </div>

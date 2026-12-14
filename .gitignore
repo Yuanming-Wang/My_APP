@@ -6,3 +6,9 @@ dist-sites
 
 # WorkBuddy 本地记忆（不进仓库）
 .workbuddy/
+
+# WorkBuddy 会话画布产物（本地临时文件，不进仓库）
+*.miora
+
+# WorkBuddy 会话画布产物（本地临时文件，不进仓库）
+*.miora

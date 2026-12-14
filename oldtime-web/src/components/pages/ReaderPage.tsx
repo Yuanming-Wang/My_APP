@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
 import { BookEditor } from '../books/BookEditor'
@@ -159,6 +159,10 @@ function Certificate({ book }: { book: Book }) {
 
 export function ReaderPage({ book, shared = false, offline = false, onRetry, onNavigate }: { book: Book; shared?: boolean; offline?: boolean; onRetry?: () => void; onNavigate: (route: string, bookId?: string) => void }) {
   const [page, setPage] = useState(0)
+  // 有录音的篇目：「听整本」按这个顺序连续播放，并自动翻到对应那一页
+  const audioPages = useMemo(() => book.pages.map((item, i) => ({ page: item, index: i + 1 })).filter((item) => Boolean(item.page.audioUrl)), [book.pages])
+  const [listenAt, setListenAt] = useState<number | null>(null)
+  const audioRef = useRef<HTMLAudioElement>(null)
   // 大字偏好持久化：老人打开一次后，下次进来仍然是大字
   const [large, setLarge] = useState(() => {
     try {
@@ -179,10 +183,69 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
   const current = book.pages[index - 1]
   const canFullscreen = typeof document.documentElement.requestFullscreen === 'function' && Boolean(document.fullscreenEnabled)
 
+  // 手动翻页：连续播放把控制权还给用户（页面和声音对不上比停下来更糟）
   const turn = useCallback((next: number) => {
+    audioRef.current?.pause()
+    setListenAt(null)
     setPage(Math.min(Math.max(next, 0), last))
     window.scrollTo({ top: 0 })
   }, [last])
+
+  // 连续播放时跟着声音翻页，不打断播放
+  const follow = useCallback((next: number) => {
+    setPage(Math.min(Math.max(next, 0), last))
+    window.scrollTo({ top: 0 })
+  }, [last])
+
+  const stopListening = useCallback(() => {
+    audioRef.current?.pause()
+    setListenAt(null)
+  }, [])
+
+  const startListening = () => {
+    if (audioPages.length === 0) return
+    setListenAt(0)
+    follow(audioPages[0].index)
+  }
+
+  // 记住读到第几篇：关掉再打开（或换设备之外的同一台设备）时接着读
+  const progressKey = `oldtime-read-at:${book.id}`
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(progressKey))
+      setPage(Number.isInteger(saved) && saved > 0 ? Math.min(saved, book.pages.length + 1) : 0)
+    } catch {
+      setPage(0)
+    }
+  }, [progressKey, book.pages.length])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(progressKey, String(index))
+    } catch {
+      /* 隐私模式写入失败时仅本次生效 */
+    }
+  }, [progressKey, index])
+
+  useEffect(() => {
+    if (listenAt === null) return
+    const element = audioRef.current
+    const target = audioPages[listenAt]
+    if (!element || !target?.page.audioUrl) return
+    element.src = target.page.audioUrl
+    const playing = element.play()
+    if (playing) playing.catch(() => setListenAt(null))
+  }, [listenAt, audioPages])
+
+  const onAudioEnded = () => {
+    const next = (listenAt ?? -1) + 1
+    if (next >= audioPages.length) {
+      setListenAt(null)
+      return
+    }
+    setListenAt(next)
+    follow(audioPages[next].index)
+  }
 
   const toggleLarge = useCallback(() => {
     setLarge((value) => {
@@ -282,6 +345,11 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
             </button>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1" aria-label="阅读工具">
               <Button size="sm" variant={large ? 'secondary' : 'ghost'} aria-pressed={large} onClick={toggleLarge} icon={<Type size={18} />} className="px-2.5">大字</Button>
+              {audioPages.length > 0 && (
+                <Button size="sm" variant={listenAt !== null ? 'secondary' : 'ghost'} onClick={() => (listenAt !== null ? stopListening() : startListening())} icon={<Headphones size={18} />} className="px-2.5">
+                  {listenAt !== null ? '停止' : '听整本'}
+                </Button>
+              )}
               {canFullscreen && (
                 <button type="button" aria-label={fullscreen ? '退出全屏' : '全屏阅读'} className="grid h-11 w-11 place-items-center rounded-control text-moss transition-colors hover:bg-moss-soft" onClick={() => void (fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>
                   {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
@@ -293,6 +361,18 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
             </div>
           </div>
         </header>
+
+        {listenAt !== null && audioPages[listenAt] && (
+          <div className="border-b border-line bg-moss-soft/70" role="status">
+            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-ink-soft sm:px-8">
+              <Headphones size={17} className="shrink-0 text-moss" aria-hidden="true" />
+              <span>
+                正在听第 {audioPages[listenAt].page.pageIndex} 篇《{audioPages[listenAt].page.chapterTitle || '回忆'}》 · 第 {listenAt + 1} / {audioPages.length} 段录音
+              </span>
+              <button type="button" onClick={stopListening} className="ml-auto min-h-11 shrink-0 px-2 font-medium text-moss underline underline-offset-4">停止</button>
+            </div>
+          </div>
+        )}
 
         {offline && (
           <div className="border-b border-gold/25 bg-gold-soft/70" role="status">
@@ -334,6 +414,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
           </div>
         </div>
         {editor && <BookEditor book={book} initialPageId={current?.id} onClose={() => setEditor(false)} />}
+        <audio ref={audioRef} onEnded={onAudioEnded} onError={stopListening} preload="auto" className="hidden" aria-hidden="true" />
       </div>
       <div className="book-print" ref={printRef}>
         <Cover book={book} printable />
