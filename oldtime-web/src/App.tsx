@@ -22,6 +22,8 @@ const GeneratingPage = lazy(() => import('./components/pages/GeneratingPage').th
 const ReaderPage = lazy(() => import('./components/pages/ReaderPage').then(m => ({ default: m.ReaderPage })))
 const SharePage = lazy(() => import('./components/pages/SharePage').then(m => ({ default: m.SharePage })))
 const CollaboratePage = lazy(() => import('./components/pages/CollaboratePage').then(m => ({ default: m.CollaboratePage })))
+const PrivacyPage = lazy(() => import('./components/pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })))
+const TermsPage = lazy(() => import('./components/pages/TermsPage').then(m => ({ default: m.TermsPage })))
 
 function PageLoader() {
   return <div className="grid min-h-screen place-items-center bg-canvas text-moss" role="status">正在打开旧时光…</div>
@@ -165,6 +167,8 @@ export default function App() {
             <Route path={ROUTE_PATHS[ROUTES.SHARE]} element={<OwnedReaderRoute onNavigate={go} sharing />} />
             <Route path="/share/:slug" element={<SharedReaderRoute onNavigate={go} />} />
             <Route path="/help/:draftId" element={<CollaboratePage />} />
+            <Route path={ROUTE_PATHS[ROUTES.PRIVACY]} element={<PrivacyPage onNavigate={go} />} />
+            <Route path={ROUTE_PATHS[ROUTES.TERMS]} element={<TermsPage onNavigate={go} />} />
             <Route path="*" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
           </Routes>
         </Suspense>

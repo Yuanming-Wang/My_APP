@@ -206,7 +206,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
         </section>
       </main>
 
-      <SiteFooter />
+      <SiteFooter onNavigate={onNavigate} />
 
       {trashOpen && <BookTrash onClose={() => setTrashOpen(false)} />}
       <ConfirmDialog open={Boolean(deleting)} title="移出书架" message={remove.isError ? remove.error.message : `《${deleting?.title ?? ''}》会移到回收站，可在清理前恢复。`} confirmText="移到回收站" danger loading={remove.isPending} onConfirm={() => { if (deleting) remove.mutate(deleting) }} onClose={() => { if (!remove.isPending) setDeleting(null) }} />

@@ -35,6 +35,8 @@ export const ROUTES = {
   GENERATING: 'generating',
   READER: 'reader',
   SHARE: 'share',
+  PRIVACY: 'privacy',
+  TERMS: 'terms',
 } as const
 
 export const ROUTE_PATHS: Record<string, string> = {
@@ -44,6 +46,8 @@ export const ROUTE_PATHS: Record<string, string> = {
   [ROUTES.GENERATING]: '/generating',
   [ROUTES.READER]: '/reader',
   [ROUTES.SHARE]: '/share',
+  [ROUTES.PRIVACY]: '/privacy',
+  [ROUTES.TERMS]: '/terms',
 }
 
 // 文案
