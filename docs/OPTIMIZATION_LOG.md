@@ -1284,6 +1284,15 @@
 
 还剩什么：大字目前只作用于阅读器，首页和制作页还没跟着放大；打印在大字模式下的版式没验证。
 
+### 批 4.24–4.26 发布（2026-12-14 22:26）
+
+线上入口 `index-Cqe5KUHV.js`，提交 `fc2e815`（批 4.24 账号体系、4.25 首屏大字重做、4.26 阅读器大字模式）。
+
+- 指令里多了一句「发布前先在站点数据库执行一次 `0001_accounts.sql`」；Bot 回报它先查了 `accounts` / `sessions` 两张表在不在，不在才执行迁移。
+- 线上实测（带站点 `Origin` 的请求）：`/api/auth/me` 200 未登录；注册 201 并返回恢复码、`claimed` 全 0；错密码 401「账号或密码不正确。」；登录 200；`AccountPage-*.js` 200。验证用的账号是 `probe-2214@example.com`，没有书。
+- 踩到的坑：直接用脚本 POST 线上接口会被网关拦成 403 `sites_gateway_origin_forbidden`，要带站点的 `Origin` 头；GET 不受影响。
+- 这次桌面操控用的是 `omni_device_use`（gcu）：`listApps()` 找到 `com.qodercn.app` → `listWindows` 拿窗口 id → `getApp(target, {windowId})` 绑定。按坐标点输入框后 `paste` 没落字；`setValue(输入框 index, 文本)` 能写进去但按钮不亮，再 `click(输入框 index)` + `typeText(' ')` 触发 onChange，「发送消息」才启用。
+
 ### 批 4.25：首屏大字重做 + 逐字显影
 
 起因：用户看了线上首屏后两条反馈——「现在这个特效什么的还是不够多，特效还是不够好」「你这个大字什么的还是不明显，太鸡肋了」。当时线上标题两行等大（1440 宽下 93px、字重 600、米白），在用户的半屏窗口里是 84px。
