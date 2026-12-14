@@ -355,10 +355,10 @@ button:disabled {
     animation-delay: var(--delay, 0ms);
   }
 
-  /* 细金线：区块之间的装订线 */
+  /* 细金线：区块之间的装订线（用在深色舞台上，用亮一档的金） */
   .hairline-gold {
     height: 1px;
-    background: linear-gradient(90deg, transparent, var(--gold) 18%, var(--gold) 82%, transparent);
+    background: linear-gradient(90deg, transparent, var(--stage-gold) 18%, var(--stage-gold) 82%, transparent);
     opacity: 0.55;
   }
 }

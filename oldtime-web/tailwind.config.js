@@ -35,6 +35,12 @@ export default {
           DEFAULT: '#A8874C',
           soft: '#F2E9D6',
         },
+        /* 深色舞台：首屏与页脚的大面积底色。比墨色浅一档、更暖，整屏不发闷。
+           颜色只在 tokens.css 里定义一次，这里引用变量。 */
+        stage: {
+          DEFAULT: 'var(--stage)',
+          gold: 'var(--stage-gold)',
+        },
         danger: {
           DEFAULT: '#B3261E',
           soft: '#F9E5E2',

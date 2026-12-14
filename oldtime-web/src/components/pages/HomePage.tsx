@@ -114,12 +114,12 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
       </header>
 
       <main>
-        {/* 主视觉：深色沉浸式首屏。整页的"贵气"由这一屏定调——墨色底、胶片颗粒、杂志级大字 */}
-        <section className="grain grain-dark relative overflow-hidden bg-ink text-paper" aria-labelledby="home-title">
+        {/* 主视觉：深色沉浸式首屏。整页的"贵气"由这一屏定调——暖深底、胶片颗粒、杂志级大字 */}
+        <section className="grain grain-dark relative overflow-hidden bg-stage text-paper" aria-labelledby="home-title">
           <div className="relative mx-auto grid min-h-[92vh] max-w-[1280px] items-center gap-12 px-5 pb-20 pt-28 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-28 lg:pt-40">
             <div>
-              <p className="flex items-center gap-4 text-[14px] tracking-[0.34em] text-gold">
-                <span aria-hidden="true" className="h-px w-10 bg-gold/70" />
+              <p className="flex items-center gap-4 text-[14px] tracking-[0.34em] text-stage-gold">
+                <span aria-hidden="true" className="h-px w-10 bg-stage-gold opacity-70" />
                 家庭纪念册
               </p>
               <h1 id="home-title" className="mt-8 font-serif text-[clamp(2.9rem,6.6vw,5.8rem)] font-semibold leading-[1.06] tracking-[-0.01em]">
@@ -136,7 +136,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
               <ul className="mt-14 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65">
                 {HIGHLIGHTS.map((item) => (
                   <li key={item} className="flex items-center gap-2.5">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-gold" />
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-stage-gold" />
                     {item}
                   </li>
                 ))}
