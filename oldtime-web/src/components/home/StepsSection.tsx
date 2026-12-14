@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { cn } from '../../lib/utils'
 import { Reveal } from '../ui/Reveal'
 
 const STEPS = [
@@ -18,6 +20,9 @@ const STEPS = [
 /**
  * 「三步」用杂志式的排法：大号衬线编号 + 一条细线 + 一段话。
  * 不做卡片、不做图标——首屏已经是深色的重头戏，这里该安静下来，让节奏有松有紧。
+ *
+ * 编号从遮罩里滚上来、细线跟着画出来，三步依次错开。动画类名等 Reveal 说「滚进视口了」才挂上，
+ * 否则页面一打开就播完，滚到这里时什么也看不到。
  */
 export function StepsSection() {
   return (
@@ -33,15 +38,20 @@ export function StepsSection() {
       </Reveal>
 
       <Reveal delayMs={120}>
-        <ol className="mt-14 grid gap-12 sm:grid-cols-3 sm:gap-10">
-          {STEPS.map((step, index) => (
-            <li key={step.title}>
-              <span className="numeral block font-serif text-[56px] leading-none">0{index + 1}</span>
-              <h3 className="mt-7 font-serif text-2xl font-semibold">{step.title}</h3>
-              <p className="mt-3.5 text-[17px] leading-relaxed text-ink-soft">{step.description}</p>
-            </li>
-          ))}
-        </ol>
+        {(shown) => (
+          <ol className="mt-14 grid gap-12 sm:grid-cols-3 sm:gap-10">
+            {STEPS.map((step, index) => (
+              <li key={step.title}>
+                <span className={cn('numeral block font-serif text-[56px] leading-none', shown && 'roll')}>
+                  <span style={{ '--delay': `${index * 150}ms` } as CSSProperties}>0{index + 1}</span>
+                </span>
+                <span aria-hidden="true" className={cn('mt-6 block h-px w-full bg-line', shown && 'draw-line')} style={{ '--delay': `${220 + index * 150}ms` } as CSSProperties} />
+                <h3 className="mt-6 font-serif text-2xl font-semibold">{step.title}</h3>
+                <p className="mt-3.5 text-[17px] leading-relaxed text-ink-soft">{step.description}</p>
+              </li>
+            ))}
+          </ol>
+        )}
       </Reveal>
     </section>
   )

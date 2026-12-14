@@ -183,7 +183,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
       }
 
       if (child) {
-        const msg = `我是${ownerName || '家人'}，我正在用“旧时光”做纪念册，需要你帮忙。请打开这个链接帮我一起完成：${helpUrl}`
+        const msg = `我正在用“旧时光”做一本纪念册，需要你帮忙。请打开这个链接帮我一起完成：${helpUrl}`
         window.location.href = `sms:${child.phone}?body=${encodeURIComponent(msg)}`
       } else {
         try {

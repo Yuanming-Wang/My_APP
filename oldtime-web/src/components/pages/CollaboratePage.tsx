@@ -350,7 +350,7 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
 
   return (
     <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-6 sm:px-10 sm:pt-10" aria-labelledby="collaborate-title">
-      <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">帮 {draft.owner_name} 写故事</h1>
+      <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">一起写「{draft.owner_name}」的故事</h1>
       <p className="mt-2 text-lg text-ink-soft sm:mt-3">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
       <ol className="mt-6 space-y-4 sm:mt-7">
         {changed.map((photo, index) => {
@@ -419,7 +419,7 @@ interface FinishedBook {
 function FinishedBook({ draft, book }: { draft: Draft; book?: FinishedBook | null }) {
   const navigate = useNavigate()
   const coverUrl = book?.cover_image_url || draft.photos[0]?.image_url
-  const title = book?.title || '值得珍藏的一天'
+  const title = book?.title || draft.owner_name || '值得珍藏的一天'
   const pageCount = book?.pages?.length ?? draft.photos.length
   const ownerName = book?.owner_name || draft.owner_name
 
@@ -445,10 +445,13 @@ function FinishedBook({ draft, book }: { draft: Draft; book?: FinishedBook | nul
                 <dd className="numeral mt-1 text-ink">{book.archive_no}</dd>
               </div>
             )}
-            <div>
-              <dt className="text-ink-muted">珍藏</dt>
-              <dd className="mt-1 break-words text-ink">{ownerName}</dd>
-            </div>
+            {/* 书名就是那件事时不再重复一遍；旧书（书名是「家的温度」这类）才显示珍藏人 */}
+            {ownerName && ownerName !== title && (
+              <div>
+                <dt className="text-ink-muted">珍藏</dt>
+                <dd className="mt-1 break-words text-ink">{ownerName}</dd>
+              </div>
+            )}
             <div>
               <dt className="text-ink-muted">篇幅</dt>
               <dd className="mt-1 text-ink">{pageCount} 篇</dd>

@@ -112,12 +112,13 @@ export function completeDraft(db, draftId) {
     })
 
     const book = createBook(db, draft.owner_id, {
-      title: '值得珍藏的一天',
+      // 书名就是这件事（「1998年春节，全家吃年夜饭」）；标题字段有 50 字上限，截一下防越界
+      title: String(draft.owner_name || '').trim().slice(0, 50) || '值得珍藏的一天',
       subtitle: '把那些值得想起的日子，珍藏成一本书',
       theme: 'years_gold',
       coverImageUrl: photos[0].image_url,
       ownerName: draft.owner_name,
-      certificateText: `这本纪念册记录了${draft.owner_name}的一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。`,
+      certificateText: '这本纪念册记录了一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。',
       pages,
     })
 

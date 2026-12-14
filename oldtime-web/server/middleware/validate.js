@@ -13,7 +13,7 @@ const pageSchema = z.object({
 
 const bookSchema = z.object({
   title: z.string().trim().min(1, 'title 是必填字段').max(50, 'title 最多 50 个字符'),
-  ownerName: z.string().trim().min(1, 'ownerName 是必填字段'),
+  ownerName: z.string().trim().min(1, 'ownerName 是必填字段').max(30, 'ownerName 最多 30 个字符'),
   subtitle: z.string().optional(),
   theme: z.string().optional(),
   coverImageUrl: z.string().optional(),
@@ -30,7 +30,7 @@ const bookPatchSchema = bookSchema.omit({ ownerName: true, pages: true }).partia
 })
 
 const draftSchema = z.object({
-  ownerName: z.string().trim().min(1, 'ownerName 是必填字段'),
+  ownerName: z.string().trim().min(1, 'ownerName 是必填字段').max(30, 'ownerName 最多 30 个字符'),
   photos: z
     .array(
       z.object({

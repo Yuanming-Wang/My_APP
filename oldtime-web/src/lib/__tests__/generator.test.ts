@@ -14,19 +14,21 @@ const page = (overrides: Partial<BookPage> = {}): BookPage => ({
 })
 
 describe('buildBookPayload', () => {
-  it('没填名字和故事时用默认文案', () => {
+  it('没写事件和故事时用默认文案', () => {
     const payload = buildBookPayload('', [page({ rawStory: '' })], '/cover.jpg')
     expect(payload.ownerName).toBe('旧时光用户')
     expect(payload.title).toBe('值得珍藏的一天')
-    expect(payload.certificateText).toContain('旧时光用户')
+    expect(payload.certificateText).toContain('珍贵旧时光')
     expect(payload.coverImageUrl).toBe('/cover.jpg')
     expect(payload.theme).toBe('years_gold')
   })
 
-  it('书名按第一页故事的关键词定', () => {
-    expect(buildBookPayload('张奶奶', [page({ rawStory: '和战友重逢' })], '').title).toBe('老战友的重逢')
-    expect(buildBookPayload('张奶奶', [page({ rawStory: '一家人吃饭' })], '').title).toBe('家的温度')
-    expect(buildBookPayload('张奶奶', [page({ rawStory: '去公园散步' })], '').title).toBe('那天的好时光')
+  it('书名就是写下的那件事；没写才按第一页故事的关键词定', () => {
+    expect(buildBookPayload('1998年春节，全家吃年夜饭', [page({ rawStory: '和战友重逢' })], '').title).toBe('1998年春节，全家吃年夜饭')
+    expect(buildBookPayload('  1998年春节  ', [page()], '').title).toBe('1998年春节')
+    expect(buildBookPayload('', [page({ rawStory: '和战友重逢' })], '').title).toBe('老战友的重逢')
+    expect(buildBookPayload('', [page({ rawStory: '一家人吃饭' })], '').title).toBe('家的温度')
+    expect(buildBookPayload('', [page({ rawStory: '去公园散步' })], '').title).toBe('那天的好时光')
   })
 
   it('逐页透传媒体地址，缺省的缩略图和录音补成空串', () => {
@@ -49,7 +51,7 @@ describe('buildBookPayload', () => {
   })
 
   it('没有内页时也不崩', () => {
-    const payload = buildBookPayload('张奶奶', [], '')
+    const payload = buildBookPayload('', [], '')
     expect(payload.pages).toEqual([])
     expect(payload.title).toBe('值得珍藏的一天')
   })

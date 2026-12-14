@@ -49,7 +49,7 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
             {/* 和首页主视觉、阅读器封面页是同一个册子：装订时看到的就是最后拿到的那本 */}
             <BookMock
               coverUrl={coverUrl}
-              title={`${ownerName.trim() || '我的'}纪念册`}
+              title={ownerName.trim() || '你的纪念册'}
               caption="家庭纪念册"
               className="w-full max-w-[200px] sm:max-w-[224px]"
             />

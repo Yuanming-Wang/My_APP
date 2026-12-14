@@ -324,7 +324,8 @@ test('协作草稿：创建 → 读故事 → 完成成书 → 不可重复完�
   const completed = await ctx.json(await ctx.call(`/api/drafts/${draft.id}/complete`, { method: 'POST', owner: '' }))
   assert.equal(completed.status, 200)
   const book = completed.body.data
-  assert.equal(book.title, '值得珍藏的一天')
+  // 书名就是草稿里写下的那件事
+  assert.equal(book.title, '李爷爷')
   assert.equal(book.owner_id, undefined)
   assert.equal(book.pages.length, 2)
   assert.equal(book.pages[0].raw_story, '第一张的故事')

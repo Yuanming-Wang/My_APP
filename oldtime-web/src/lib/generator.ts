@@ -5,6 +5,7 @@ export interface BookPayload {
   subtitle: string
   theme: 'years_gold'
   coverImageUrl: string
+  /** 这本书记的是哪件事（时间 + 事情）。接口字段名沿用 ownerName，线上旧书的值是人名。 */
   ownerName: string
   certificateText: string
   pages: Array<{
@@ -20,20 +21,21 @@ export interface BookPayload {
 }
 
 export function buildBookPayload(
-  ownerName: string,
+  event: string,
   pages: BookPage[],
   coverImageUrl: string
 ): BookPayload {
-  const displayName = ownerName || '旧时光用户'
+  const name = event.trim()
   const firstStory = pages[0]?.rawStory || '我的旧时光'
 
   return {
-    title: createTitle(firstStory),
+    // 书名就是用户写下的那件事：「1998年春节，全家吃年夜饭」比「家的温度」具体得多
+    title: name || createTitle(firstStory),
     subtitle: '把那些值得想起的日子，珍藏成一本书',
     theme: 'years_gold',
     coverImageUrl,
-    ownerName: displayName,
-    certificateText: `这本纪念册记录了${displayName}的一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。`,
+    ownerName: name || '旧时光用户',
+    certificateText: '这本纪念册记录了一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。',
     pages: pages.map((page) => ({
       pageIndex: page.pageIndex,
       imageUrl: page.mediaUrl,

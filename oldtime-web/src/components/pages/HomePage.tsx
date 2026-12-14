@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Plus, Search, Trash2 } from 'lucide-react'
@@ -18,6 +18,7 @@ import { BookMock } from '../ui/BookMock'
 import { BrandMark } from '../ui/BrandMark'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { Reveal } from '../ui/Reveal'
 
 const NAV_ITEMS = [
   { label: '怎么做', target: 'how' },
@@ -59,6 +60,32 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+  // 阅读进度线：贴在视口顶的一条 2px 金线。滚动时不走 React state（那会整页重渲染），直接写 transform
+  const progress = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const line = progress.current
+    if (!line) return
+    let queued = false
+    const update = () => {
+      queued = false
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      line.style.transform = `scaleX(${ratio})`
+    }
+    const onScroll = () => {
+      if (!queued) {
+        queued = true
+        requestAnimationFrame(update)
+      }
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
   const personalBooks = books.filter((book) => !book.isDemo)
   const keyword = query.trim().toLocaleLowerCase()
   const results = personalBooks.filter((book) => `${book.title} ${book.ownerName}`.toLocaleLowerCase().includes(keyword))
@@ -84,6 +111,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
 
   return (
     <div className="bg-canvas text-ink">
+      <span ref={progress} aria-hidden="true" className={`pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] origin-left scale-x-0 ${scrolled ? 'bg-gold' : 'bg-stage-gold'}`} />
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-colors duration-500 ${
           scrolled ? 'border-b border-line bg-canvas/90 backdrop-blur-md' : 'bg-transparent'
@@ -118,22 +146,22 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
         <section className="grain grain-dark relative overflow-hidden bg-stage text-paper" aria-labelledby="home-title">
           <div className="relative mx-auto grid min-h-[92vh] max-w-[1280px] items-center gap-12 px-5 pb-20 pt-28 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-28 lg:pt-40">
             <div>
-              <p className="flex items-center gap-4 text-[14px] tracking-[0.34em] text-stage-gold">
-                <span aria-hidden="true" className="h-px w-10 bg-stage-gold opacity-70" />
+              <p className="rise flex items-center gap-4 text-[14px] tracking-[0.34em] text-stage-gold">
+                <span aria-hidden="true" className="draw-line h-px w-10 bg-stage-gold opacity-70" />
                 家庭纪念册
               </p>
               <h1 id="home-title" className="mt-8 font-serif text-[clamp(2.9rem,6.6vw,5.8rem)] font-semibold leading-[1.06] tracking-[-0.01em]">
                 <span className="line-reveal"><span>把回忆</span></span>
                 <span className="line-reveal" style={{ '--delay': '140ms' } as CSSProperties}><span>做成一本书。</span></span>
               </h1>
-              <p className="mt-9 max-w-[30rem] text-[19px] leading-[1.85] text-paper/75">
+              <p className="rise mt-9 max-w-[30rem] text-[19px] leading-[1.85] text-paper/75" style={{ '--delay': '420ms' } as CSSProperties}>
                 选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的纪念册。给爸妈，给伴侣，也给自己。
               </p>
-              <div className="mt-11 flex flex-wrap items-center gap-x-8 gap-y-4">
+              <div className="rise mt-11 flex flex-wrap items-center gap-x-8 gap-y-4" style={{ '--delay': '560ms' } as CSSProperties}>
                 <Button size="hero" className="bg-paper text-ink hover:bg-paper/90" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
                 <ArrowLink onClick={openDemo} className="text-paper/85 hover:text-paper">翻阅样书</ArrowLink>
               </div>
-              <ul className="mt-14 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65">
+              <ul className="rise mt-14 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65" style={{ '--delay': '700ms' } as CSSProperties}>
                 {HIGHLIGHTS.map((item) => (
                   <li key={item} className="flex items-center gap-2.5">
                     <span aria-hidden="true" className="size-1.5 rounded-full bg-stage-gold" />
@@ -148,7 +176,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             </div>
           </div>
 
-          <div className="hairline-gold mx-auto max-w-[1280px]" />
+          <div className="hairline-gold draw-line draw-line-center mx-auto max-w-[1280px]" style={{ '--delay': '900ms' } as CSSProperties} />
         </section>
 
         <StepsSection />
@@ -180,7 +208,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 <label className="flex min-h-12 w-full max-w-[340px] items-center gap-2 rounded-control border border-line-strong bg-surface px-3.5 text-ink-soft focus-within:border-moss">
                   <Search size={19} className="shrink-0" aria-hidden="true" />
                   <span className="sr-only">搜索纪念册</span>
-                  <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="按书名或姓名搜索" className="min-h-12 min-w-0 flex-1 bg-transparent text-ink outline-none focus-visible:outline-none" />
+                  <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="按书名或名字搜索" className="min-h-12 min-w-0 flex-1 bg-transparent text-ink outline-none focus-visible:outline-none" />
                 </label>
                 <Button size="md" variant="secondary" onClick={create} icon={<Plus size={18} />}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
               </div>
@@ -188,20 +216,23 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 <p className="py-14 text-ink-soft" role="status">没有找到匹配的纪念册。</p>
               ) : (
                 <ul className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                  {results.map((book) => (
+                  {results.map((book, index) => (
                     <li key={book.id} className="group relative min-w-0 overflow-hidden rounded-card border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card">
-                      <button type="button" onClick={() => onNavigate(ROUTES.READER, book.id)} className="block w-full text-left">
-                        <div className="aspect-[4/3] overflow-hidden bg-soft">
-                          {book.coverImageUrl
-                            ? <BookImage src={book.coverImageUrl} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" decoding="async" fallbackClassName="size-full" retryable={false} message="封面暂时没有加载出来。" />
-                            : <div className="grid size-full place-items-center bg-moss-soft text-moss"><BookOpen size={36} strokeWidth={1.4} /></div>}
-                        </div>
-                        <div className="px-4 pb-4 pt-3">
-                          <h3 className="break-words font-serif text-xl font-semibold group-hover:text-moss">{book.title}</h3>
-                          <p className="mt-1 text-[15px] text-ink-soft">{book.ownerName} · {book.pages.length} 篇</p>
-                        </div>
-                      </button>
-                      <button type="button" onClick={() => { remove.reset(); setDeleting(book) }} aria-label={`移出《${book.title}》`} className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-surface/90 text-ink-soft shadow-sm transition-colors hover:text-danger"><Trash2 size={18} /></button>
+                      {/* 书架是往下滚很久才到的地方：每张卡片等滚进视口再入场，依次错开 */}
+                      <Reveal delayMs={Math.min(index * 70, 420)}>
+                        <button type="button" onClick={() => onNavigate(ROUTES.READER, book.id)} className="block w-full text-left">
+                          <div className="aspect-[4/3] overflow-hidden bg-soft">
+                            {book.coverImageUrl
+                              ? <BookImage src={book.coverImageUrl} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" decoding="async" fallbackClassName="size-full" retryable={false} message="封面暂时没有加载出来。" />
+                              : <div className="grid size-full place-items-center bg-moss-soft text-moss"><BookOpen size={36} strokeWidth={1.4} /></div>}
+                          </div>
+                          <div className="px-4 pb-4 pt-3">
+                            <h3 className="break-words font-serif text-xl font-semibold group-hover:text-moss">{book.title}</h3>
+                            <p className="mt-1 text-[15px] text-ink-soft">{book.ownerName && book.ownerName !== book.title ? `${book.ownerName} · ` : ''}{book.pages.length} 篇</p>
+                          </div>
+                        </button>
+                        <button type="button" onClick={() => { remove.reset(); setDeleting(book) }} aria-label={`移出《${book.title}》`} className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-surface/90 text-ink-soft shadow-sm transition-colors hover:text-danger"><Trash2 size={18} /></button>
+                      </Reveal>
                     </li>
                   ))}
                 </ul>

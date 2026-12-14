@@ -3,7 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
 interface RevealProps {
-  children: ReactNode
+  /** 直接给内容；或给一个函数，参数是「是否已经滚进视口」——内部的 CSS 动画要等它为 true 才挂上，否则页面一打开就播完了 */
+  children: ReactNode | ((shown: boolean) => ReactNode)
   className?: string
   /** 同一屏里依次入场时给后一个一点延迟 */
   delayMs?: number
@@ -48,7 +49,7 @@ export function Reveal({ children, className, delayMs = 0 }: RevealProps) {
 
   return (
     <div ref={node} className={cn('reveal', shown && 'is-shown', className)} style={style}>
-      {children}
+      {typeof children === 'function' ? children(shown) : children}
     </div>
   )
 }

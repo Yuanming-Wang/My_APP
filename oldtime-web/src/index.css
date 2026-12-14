@@ -302,10 +302,19 @@ button:disabled {
   }
 }
 
-@keyframes page-enter {
+/* 阅读器翻页：下一页从右边翻进来，上一页从左边翻回来（外层容器给透视，才有「纸翻过来」的纵深） */
+.page-turn-next {
+  animation: page-turn-next 460ms var(--ease-out-expo) backwards;
+}
+
+.page-turn-prev {
+  animation: page-turn-prev 460ms var(--ease-out-expo) backwards;
+}
+
+@keyframes page-turn-next {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateX(44px) rotateY(-9deg);
   }
   to {
     opacity: 1;
@@ -313,13 +322,14 @@ button:disabled {
   }
 }
 
-.page-enter {
-  animation: page-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-enter {
-    animation: none;
+@keyframes page-turn-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-44px) rotateY(9deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -328,6 +338,8 @@ button:disabled {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* 延迟也要清零：否则错峰入场的元素会先隐形一秒再瞬间出现，比动起来更糟 */
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -373,5 +385,199 @@ button:disabled {
   .line-reveal > span {
     animation: none;
     transform: none;
+  }
+}
+
+/* ── 动效（批 4.18）：慢、有重量、像纸 ───────────────────────────────
+   规则：不发光、不漂浮、不跟随指针。只做四件事——
+   照片显影、细线画出来、文字错峰升起、纸页翻过去。
+   填充一律用 backwards：动画结束后元素回到自己的自然样式，不留 filter / transform。 */
+
+@layer components {
+  /* 照片显影：从一池暖色的模糊里慢慢清楚，像相纸在显影液里浮出影像 */
+  .develop {
+    animation: develop 1600ms var(--ease-out-expo) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* 文字、按钮错峰升起 */
+  .rise {
+    animation: rise 900ms var(--ease-out-expo) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* 细线从一端画到另一端 */
+  .draw-line {
+    transform-origin: left center;
+    animation: draw-line 1200ms var(--ease-out-expo) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .draw-line-center {
+    transform-origin: center;
+  }
+
+  /* 编号从遮罩里滚上来 */
+  .roll {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+  }
+
+  .roll > span {
+    display: block;
+    animation: roll-up 900ms var(--ease-out-expo) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* 路由切换：整页轻轻浮上来 */
+  .route-enter {
+    animation: route-enter 380ms var(--ease-out-expo) backwards;
+  }
+}
+
+@keyframes develop {
+  from {
+    opacity: 0;
+    filter: blur(14px) saturate(0.5) sepia(0.4);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0) saturate(1) sepia(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes draw-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes roll-up {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 样书翻页：一张纸绕书脊转过去，背面是下一篇的照片 ───────────────
+   透视挂在整张卡片上，纸页是卡片的直接子元素（中间不能隔带 overflow 的盒子，否则 3D 会被压平）。
+   卡片本身不能 overflow-hidden：纸页立起来时靠近镜头的那一侧会变大，裁掉就露馅了。 */
+
+.leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.leaf__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--paper);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.leaf__face--back {
+  transform: rotateY(180deg);
+}
+
+.leaf--next {
+  animation: leaf-next 1150ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.leaf--prev {
+  animation: leaf-prev 1150ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.leaf--next .leaf__face,
+.leaf--prev .leaf__face {
+  animation: leaf-shade 1150ms ease-in-out both;
+}
+
+/* 纸页底下那一页：靠书脊一侧被纸页的影子压暗，纸页落定后恢复 */
+.spread-shade {
+  pointer-events: none;
+  animation: spread-shade 1150ms ease-in-out both;
+}
+
+.spread-shade--right {
+  background: linear-gradient(90deg, rgba(43, 36, 27, 0.38), rgba(43, 36, 27, 0) 72%);
+}
+
+.spread-shade--left {
+  background: linear-gradient(270deg, rgba(43, 36, 27, 0.38), rgba(43, 36, 27, 0) 72%);
+}
+
+@keyframes leaf-next {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes leaf-prev {
+  from {
+    transform: rotateY(-180deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes leaf-shade {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(43, 36, 27, 0);
+  }
+  50% {
+    box-shadow: -22px 6px 48px -12px rgba(43, 36, 27, 0.4);
+  }
+}
+
+@keyframes spread-shade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
   }
 }

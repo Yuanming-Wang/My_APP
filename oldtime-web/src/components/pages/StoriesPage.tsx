@@ -77,7 +77,7 @@ export function StoriesPage({ onNavigate }: { onNavigate: (v: string) => void })
         ) : (
           <section className="rounded-[24px] border border-line bg-surface p-6 sm:p-8">
             <h2 className="font-serif text-2xl">先准备纪念册的素材</h2>
-            <p className="mb-5 mt-2 text-base text-ink-soft">添加照片或视频，并填写纪念册主人的名字。</p>
+            <p className="mb-5 mt-2 text-base text-ink-soft">添加照片或视频，并写下这本书记的是哪件事。</p>
             <Button size="lg" onClick={() => onNavigate(ROUTES.CREATE)}>返回选照片</Button>
           </section>
         )}

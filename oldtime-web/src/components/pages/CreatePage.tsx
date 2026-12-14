@@ -78,7 +78,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
       return
     }
     if (!ownerName.trim()) {
-      setNameError('请填写纪念册主人的名字。')
+      setNameError('请先写下这件事的时间和事情。')
       nameRef.current?.focus()
       return
     }
@@ -154,7 +154,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             <h2 id="cover-details" className="flex items-center gap-2 font-serif text-xl font-semibold text-moss">
               <BookOpen size={20} aria-hidden="true" /> 封面信息
             </h2>
-            <label htmlFor="draft-owner" className="mt-5 block text-base font-medium text-ink">这是谁的纪念册？</label>
+            <label htmlFor="draft-owner" className="mt-5 block text-base font-medium text-ink">这是什么时候的什么事？</label>
             <input
               id="draft-owner"
               ref={nameRef}
@@ -164,14 +164,14 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                 setOwnerName(event.target.value)
                 setNameError('')
               }}
-              placeholder="例如：张爷爷"
+              placeholder="例如：1998年春节，全家吃年夜饭"
               className="input mt-2"
               maxLength={MAX_OWNER_NAME_LENGTH}
               aria-invalid={Boolean(nameError)}
               aria-describedby={nameError ? 'draft-name-error' : 'draft-name-hint'}
             />
             {nameError && <p role="alert" id="draft-name-error" className="mt-2 text-base text-danger">{nameError}</p>}
-            <p id="draft-name-hint" className="mt-3 text-base leading-relaxed text-ink-soft">这个名字会和纪念册一起保存。</p>
+            <p id="draft-name-hint" className="mt-3 text-base leading-relaxed text-ink-soft">写上时间和事情，它就是这本书的名字。</p>
 
             {/* 实时封面预览：选了照片、填了名字，右边这本书就跟着变 */}
             <div className="mt-6 flex flex-1 flex-col border-t border-line/70 pt-5">
@@ -180,7 +180,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                 <div className="w-full max-w-[148px] sm:max-w-[200px]">
                   <BookMock
                     coverUrl={cover?.thumbnailUrl || cover?.previewUrl}
-                    title={ownerName.trim() ? `${ownerName.trim()}的纪念册` : '你的纪念册'}
+                    title={ownerName.trim() || '你的纪念册'}
                     caption={cover ? '家庭纪念册' : '选一张照片做封面'}
                   />
                 </div>

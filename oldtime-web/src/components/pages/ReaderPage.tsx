@@ -33,7 +33,8 @@ function Cover({ book, printable = false, onStart }: { book: Book; printable?: b
           <h1 className="mt-3 break-words font-serif text-[clamp(2.2rem,4.4vw,3.4rem)] font-semibold leading-tight tracking-tight text-ink">{book.title}</h1>
           {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-ink-soft">{book.subtitle}</p>}
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5 text-base">
-            {book.ownerName && (
+            {/* 书名就是那件事时不再重复一遍；旧书（书名是「家的温度」这类）才显示珍藏人 */}
+            {book.ownerName && book.ownerName !== book.title && (
               <div>
                 <dt className="text-ink-muted">珍藏</dt>
                 <dd className="mt-1 break-words text-ink">{book.ownerName}</dd>
@@ -72,7 +73,7 @@ function Cover({ book, printable = false, onStart }: { book: Book; printable?: b
         <h1 className="mt-4 break-words font-serif text-[clamp(2rem,4vw,3.2rem)] font-semibold leading-tight tracking-tight text-paper-ink">{book.title}</h1>
         {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-paper-muted">{book.subtitle}</p>}
         <div className="mt-8 flex flex-wrap gap-x-5 gap-y-1 border-t border-paper-line pt-4 text-base text-paper-muted">
-          {book.ownerName && <span>{book.ownerName} 珍藏</span>}
+          {book.ownerName && book.ownerName !== book.title && <span>{book.ownerName} 珍藏</span>}
           <span>{book.pages.length} 篇回忆</span>
         </div>
       </div>
@@ -149,7 +150,7 @@ function Certificate({ book }: { book: Book }) {
           <span aria-hidden="true" className="mt-6 h-px w-16 bg-paper-accent/50" />
           <p className="mx-auto mt-7 max-w-lg break-words font-serif text-2xl text-paper-ink sm:text-[28px]">《{book.title}》</p>
           <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
-          {book.ownerName && <p className="mt-7 text-base text-paper-ink">{book.ownerName} 珍藏</p>}
+          {book.ownerName && book.ownerName !== book.title && <p className="mt-7 text-base text-paper-ink">{book.ownerName} 珍藏</p>}
           {meta.length > 0 && <p className="mt-2 text-sm tabular-nums tracking-[0.12em] text-paper-accent">{meta.join(' · ')}</p>}
         </div>
       </div>
@@ -159,6 +160,9 @@ function Certificate({ book }: { book: Book }) {
 
 export function ReaderPage({ book, shared = false, offline = false, onRetry, onNavigate }: { book: Book; shared?: boolean; offline?: boolean; onRetry?: () => void; onNavigate: (route: string, bookId?: string) => void }) {
   const [page, setPage] = useState(0)
+  // 翻页方向：下一页从右边翻进来，上一页从左边翻回来；刚打开书时整页轻轻升起，不假装是「翻」出来的
+  const [direction, setDirection] = useState<'open' | 'next' | 'prev'>('open')
+  const shownPage = useRef(0)
   // 有录音的篇目：「听整本」按这个顺序连续播放，并自动翻到对应那一页
   const audioPages = useMemo(() => book.pages.map((item, i) => ({ page: item, index: i + 1 })).filter((item) => Boolean(item.page.audioUrl)), [book.pages])
   const [listenAt, setListenAt] = useState<number | null>(null)
@@ -184,15 +188,16 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
   const canFullscreen = typeof document.documentElement.requestFullscreen === 'function' && Boolean(document.fullscreenEnabled)
 
   // 手动翻页：连续播放把控制权还给用户（页面和声音对不上比停下来更糟）
-  const turn = useCallback((next: number) => {
-    audioRef.current?.pause()
+  const turn = useCallback((next: number) => {    audioRef.current?.pause()
     setListenAt(null)
+    setDirection(next >= shownPage.current ? 'next' : 'prev')
     setPage(Math.min(Math.max(next, 0), last))
     window.scrollTo({ top: 0 })
   }, [last])
 
   // 连续播放时跟着声音翻页，不打断播放
   const follow = useCallback((next: number) => {
+    setDirection(next >= shownPage.current ? 'next' : 'prev')
     setPage(Math.min(Math.max(next, 0), last))
     window.scrollTo({ top: 0 })
   }, [last])
@@ -201,6 +206,11 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
     audioRef.current?.pause()
     setListenAt(null)
   }, [])
+
+  // 翻页方向要跟「当前这一页」比，而事件处理函数里的闭包可能还是上一次渲染的；用 ref 记下最新页码
+  useEffect(() => {
+    shownPage.current = index
+  }, [index])
 
   const startListening = () => {
     if (audioPages.length === 0) return
@@ -401,8 +411,8 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
             </nav>
           </aside>
 
-          <div className="min-w-0">
-            <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className="page-enter touch-pan-y">
+          <div className="min-w-0 [perspective:1600px]">
+            <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className={`touch-pan-y ${direction === 'open' ? 'rise' : direction === 'next' ? 'page-turn-next' : 'page-turn-prev'}`}>
               {index === 0 ? <Cover book={book} onStart={() => turn(1)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
             </div>
 

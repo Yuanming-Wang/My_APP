@@ -16,7 +16,8 @@ export const MAX_VIDEOS = 10
 export const MAX_PHOTO_SIZE_MB = 50
 export const MAX_VIDEO_SIZE_MB = IS_SITES ? 10 : 200
 export const MAX_AUDIO_SIZE_MB = IS_SITES ? 10 : 20
-export const MAX_OWNER_NAME_LENGTH = 20
+// 这一栏现在写的是「这本书记的是哪件事」（时间 + 事情），比人名长，所以放宽到 30
+export const MAX_OWNER_NAME_LENGTH = 30
 export const MAX_BOOK_TITLE_LENGTH = 50
 export const MAX_STORY_LENGTH = 500
 

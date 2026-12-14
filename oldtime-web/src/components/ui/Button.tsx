@@ -10,10 +10,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants = {
+  // 主按钮 hover 时轻轻抬起一点并带出投影：给的是「按得动」的手感，不做扫光
   primary:
-    'bg-ink text-canvas font-medium shadow-[0_1px_2px_rgba(43,36,27,0.18)] hover:bg-[#3A3126] active:scale-[0.99]',
+    'bg-ink text-canvas font-medium shadow-[0_1px_2px_rgba(43,36,27,0.18)] hover:-translate-y-0.5 hover:bg-[#3A3126] hover:shadow-[0_10px_24px_-10px_rgba(43,36,27,0.5)] active:translate-y-0 active:scale-[0.99]',
   secondary:
-    'bg-surface text-ink font-medium border border-line-strong hover:border-ink hover:bg-elevated active:scale-[0.99]',
+    'bg-surface text-ink font-medium border border-line-strong hover:-translate-y-0.5 hover:border-ink hover:bg-elevated active:translate-y-0 active:scale-[0.99]',
   ghost:
     'bg-transparent text-ink-soft font-medium hover:text-ink hover:bg-soft active:scale-[0.99]',
   danger:

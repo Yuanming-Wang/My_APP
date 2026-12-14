@@ -165,7 +165,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (pendingGeneration) return pendingGeneration
     const { draftMedia, ownerName, processingMedia } = get()
     if (draftMedia.length === 0 || !ownerName.trim() || processingMedia) {
-      return Promise.reject(new Error('请先选好照片或视频，并填写纪念册主人的名字。'))
+      return Promise.reject(new Error('请先选好照片或视频，并写下这本书记的是哪件事。'))
     }
     set({ generationProgress: 0 })
 

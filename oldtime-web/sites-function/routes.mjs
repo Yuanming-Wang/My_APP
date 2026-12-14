@@ -9,7 +9,7 @@ const MEDIA_BASE = '/functions/v1/app/api/media'
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TITLE = 50
-const MAX_OWNER_NAME = 20
+const MAX_OWNER_NAME = 30
 const MAX_STORY = 500
 const MAX_CHAPTER_TITLE = 50
 const MAX_PAGES = 12
@@ -213,7 +213,7 @@ export function application({ db, storage, BackendError }) {
     const pages = Array.isArray(input?.pages) ? input.pages : []
 
     if (!title || title.length > MAX_TITLE) details.push(`title: 标题不能为空，且不超过 ${MAX_TITLE} 个字`)
-    if (!ownerName || ownerName.length > MAX_OWNER_NAME) details.push(`ownerName: 请填写纪念册主人的名字，且不超过 ${MAX_OWNER_NAME} 个字`)
+    if (!ownerName || ownerName.length > MAX_OWNER_NAME) details.push(`ownerName: 请写下这本纪念册的名字，且不超过 ${MAX_OWNER_NAME} 个字`)
     if (pages.length === 0) details.push('pages: 至少需要一页内容')
     if (pages.length > MAX_PAGES) details.push(`pages: 最多 ${MAX_PAGES} 页`)
 
@@ -610,7 +610,7 @@ export function application({ db, storage, BackendError }) {
     const ownerName = text(body?.ownerName, MAX_OWNER_NAME + 1)
     const photos = Array.isArray(body?.photos) ? body.photos : []
     const details = []
-    if (!ownerName || ownerName.length > MAX_OWNER_NAME) details.push(`ownerName: 请填写纪念册主人的名字，且不超过 ${MAX_OWNER_NAME} 个字`)
+    if (!ownerName || ownerName.length > MAX_OWNER_NAME) details.push(`ownerName: 请写下这本纪念册的名字，且不超过 ${MAX_OWNER_NAME} 个字`)
     if (photos.length === 0) details.push('photos: 至少需要一张照片')
     if (photos.length > MAX_PAGES) details.push(`photos: 最多 ${MAX_PAGES} 张`)
     const normalized = []
@@ -711,12 +711,13 @@ export function application({ db, storage, BackendError }) {
     })
 
     const book = await createBook(draft.owner_id, {
-      title: '值得珍藏的一天',
+      // 书名就是这件事（「1998年春节，全家吃年夜饭」）
+      title: String(draft.owner_name || '').trim().slice(0, MAX_TITLE) || '值得珍藏的一天',
       subtitle: '把那些值得想起的日子，珍藏成一本书',
       theme: 'years_gold',
       coverImageUrl: photos[0].image_url,
       ownerName: draft.owner_name,
-      certificateText: `这本纪念册记录了${draft.owner_name}的一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。`,
+      certificateText: '这本纪念册记录了一段珍贵旧时光。愿每一次翻阅，都能想起那天的温暖。',
       pages,
     })
 

@@ -18,9 +18,11 @@ export function ArrowLink({ children, onClick, href, className, ariaLabel }: Arr
   const content = (
     <>
       <span>{children}</span>
+      {/* 圆圈用「当前文字色」调淡做边框：放在深色首屏上时原来的苔绿细线几乎看不见 */}
       <span
         aria-hidden="true"
-        className="grid size-7 place-items-center rounded-full border border-moss/35 transition-all duration-200 group-hover:translate-x-1 group-hover:border-ink"
+        style={{ borderColor: 'color-mix(in srgb, currentColor 40%, transparent)' }}
+        className="grid size-7 place-items-center rounded-full border transition-all duration-200 group-hover:translate-x-1 group-hover:border-current"
       >
         <ChevronRight size={15} strokeWidth={2} />
       </span>

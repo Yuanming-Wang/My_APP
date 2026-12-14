@@ -1,5 +1,5 @@
-import { useCallback, useEffect, lazy, Suspense, useMemo } from 'react'
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen } from 'lucide-react'
 import { useStore } from './hooks/useStore'
@@ -151,27 +151,40 @@ export default function App() {
     void useStore.getState().hydrateDraft()
   }, [])
 
+  // 换页时整页轻轻浮上来。第一次打开不播：首屏自己有入场编排，再叠一层淡入只会拖慢第一眼。
+  // 用 layout effect 是为了在浏览器画出新页面之前就把动画类挂上，否则会先闪一下完整页面再开始淡入。
+  const location = useLocation()
+  const [entering, setEntering] = useState(false)
+  const previous = useRef(location.pathname)
+  useLayoutEffect(() => {
+    if (previous.current === location.pathname) return
+    previous.current = location.pathname
+    setEntering(true)
+  }, [location.pathname])
+
   return (
     <ErrorBoundary>
       <main className="min-h-screen">
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
-            <Route path="/" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
-            <Route path={ROUTE_PATHS[ROUTES.HOME]} element={<BooksHomeRoute onNavigate={go} />} />
-            <Route path={ROUTE_PATHS[ROUTES.CREATE]} element={<CreatePage onNavigate={go} />} />
-            <Route path={ROUTE_PATHS[ROUTES.STORIES]} element={<StoriesPage onNavigate={go} />} />
-            <Route path={ROUTE_PATHS[ROUTES.GENERATING]} element={<GeneratingPage onNavigate={go} />} />
-            <Route path={ROUTE_PATHS[ROUTES.READER]} element={<OwnedReaderRoute onNavigate={go} />} />
-            <Route path="/reader/:bookId" element={<OwnedReaderRoute onNavigate={go} />} />
-            <Route path="/reader/:bookId/share" element={<OwnedReaderRoute onNavigate={go} sharing />} />
-            <Route path={ROUTE_PATHS[ROUTES.SHARE]} element={<OwnedReaderRoute onNavigate={go} sharing />} />
-            <Route path="/share/:slug" element={<SharedReaderRoute onNavigate={go} />} />
-            <Route path="/help/:draftId" element={<CollaboratePage />} />
-            <Route path={ROUTE_PATHS[ROUTES.PRIVACY]} element={<PrivacyPage onNavigate={go} />} />
-            <Route path={ROUTE_PATHS[ROUTES.TERMS]} element={<TermsPage onNavigate={go} />} />
-            <Route path="*" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
-          </Routes>
-        </Suspense>
+        <div key={location.pathname} className={entering ? 'route-enter min-h-screen' : 'min-h-screen'}>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
+              <Route path={ROUTE_PATHS[ROUTES.HOME]} element={<BooksHomeRoute onNavigate={go} />} />
+              <Route path={ROUTE_PATHS[ROUTES.CREATE]} element={<CreatePage onNavigate={go} />} />
+              <Route path={ROUTE_PATHS[ROUTES.STORIES]} element={<StoriesPage onNavigate={go} />} />
+              <Route path={ROUTE_PATHS[ROUTES.GENERATING]} element={<GeneratingPage onNavigate={go} />} />
+              <Route path={ROUTE_PATHS[ROUTES.READER]} element={<OwnedReaderRoute onNavigate={go} />} />
+              <Route path="/reader/:bookId" element={<OwnedReaderRoute onNavigate={go} />} />
+              <Route path="/reader/:bookId/share" element={<OwnedReaderRoute onNavigate={go} sharing />} />
+              <Route path={ROUTE_PATHS[ROUTES.SHARE]} element={<OwnedReaderRoute onNavigate={go} sharing />} />
+              <Route path="/share/:slug" element={<SharedReaderRoute onNavigate={go} />} />
+              <Route path="/help/:draftId" element={<CollaboratePage />} />
+              <Route path={ROUTE_PATHS[ROUTES.PRIVACY]} element={<PrivacyPage onNavigate={go} />} />
+              <Route path={ROUTE_PATHS[ROUTES.TERMS]} element={<TermsPage onNavigate={go} />} />
+              <Route path="*" element={<Navigate to={ROUTE_PATHS[ROUTES.HOME]} replace />} />
+            </Routes>
+          </Suspense>
+        </div>
         {toast && <Toast message={toast} duration={toastDuration} onClose={() => useStore.setState({ toast: '' })} />}
       </main>
     </ErrorBoundary>

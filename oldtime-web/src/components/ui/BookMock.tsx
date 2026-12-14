@@ -6,17 +6,19 @@ interface BookMockProps {
   title: string
   caption?: string
   className?: string
+  /** 册子「站定」动画的延迟。外层也有入场动画时传同一个值，否则册子会在看不见的时候就已经转完了 */
+  delayMs?: number
 }
 
 /**
  * 实体册子：封面 + 书脊 + 纸口，纯 CSS 拼出来（样式在 index.css 的 .book3d 系列）。
  * 首页主视觉和阅读器封面页共用这一套——首页看到的那本书，就是打开后真正拿到的那本。
  */
-export function BookMock({ coverUrl, title, caption = '家庭纪念册', className }: BookMockProps) {
+export function BookMock({ coverUrl, title, caption = '家庭纪念册', className, delayMs }: BookMockProps) {
   return (
     <div className={cn('book-stage', className)}>
       <span aria-hidden="true" className="pointer-events-none absolute -bottom-4 left-[8%] right-[10%] h-7 rounded-full bg-ink/25 blur-xl" />
-      <div className="book3d">
+      <div className="book3d" style={delayMs ? { animationDelay: `${delayMs}ms` } : undefined}>
         <div className="book3d__back" aria-hidden="true" />
         <div className="book3d__top" aria-hidden="true" />
         <div className="book3d__spine" aria-hidden="true" />
