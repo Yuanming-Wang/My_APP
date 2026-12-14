@@ -16,7 +16,7 @@ import { BookMock } from '../ui/BookMock'
  */
 export function HeroCollage() {
   return (
-    <div className="relative mx-auto w-full max-w-[500px] aspect-[4/5]">
+    <div className="relative mx-auto w-full max-w-[420px] aspect-[4/5] xl:max-w-none">
       {/* 左后方：老人翻相册 */}
       <figure className="develop absolute left-0 top-[3%] w-[58%] -rotate-6 overflow-hidden rounded-[4px] border-[8px] border-surface bg-soft shadow-lift" style={{ '--delay': '140ms' } as CSSProperties}>
         <img

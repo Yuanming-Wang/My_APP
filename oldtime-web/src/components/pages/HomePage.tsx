@@ -28,6 +28,10 @@ const NAV_ITEMS = [
 
 const HIGHLIGHTS = ['不用注册，打开就能做', '每本最多十二张照片', '可分享，也可打印成册']
 
+// 首屏大字的第二行：逐字显影，「一本书」用金色点题
+const HERO_TITLE = ['做', '成', '一', '本', '书', '。']
+const HERO_TITLE_GOLD = new Set([2, 3, 4])
+
 function ShelfSkeleton() {
   return (
     <ul className="mt-8 grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-hidden="true">
@@ -142,41 +146,61 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
       </header>
 
       <main>
-        {/* 主视觉：深色沉浸式首屏。整页的"贵气"由这一屏定调——暖深底、胶片颗粒、杂志级大字 */}
+        {/* 主视觉：深色沉浸式首屏。整页的"贵气"由这一屏定调——暖深底、胶片颗粒、杂志封面式的大字。
+            大字横跨版心、字重拉满，册子和照片退到右侧当配角：先让人记住那句话，再看见那本书。 */}
         <section className="grain grain-dark relative overflow-hidden bg-stage text-paper" aria-labelledby="home-title">
-          <div className="relative mx-auto grid min-h-[92vh] max-w-[1280px] items-center gap-12 px-5 pb-20 pt-28 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-28 lg:pt-40">
-            <div>
-              <p className="rise flex items-center gap-4 text-[14px] tracking-[0.34em] text-stage-gold">
-                <span aria-hidden="true" className="draw-line h-px w-10 bg-stage-gold opacity-70" />
-                家庭纪念册
-              </p>
-              <h1 id="home-title" className="mt-8 font-serif text-[clamp(2.9rem,6.6vw,5.8rem)] font-semibold leading-[1.06] tracking-[-0.01em]">
-                <span className="line-reveal"><span>把回忆</span></span>
-                <span className="line-reveal" style={{ '--delay': '140ms' } as CSSProperties}><span>做成一本书。</span></span>
-              </h1>
-              <p className="rise mt-9 max-w-[30rem] text-[19px] leading-[1.85] text-paper/75" style={{ '--delay': '420ms' } as CSSProperties}>
-                选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的纪念册。给爸妈，给伴侣，也给自己。
-              </p>
-              <div className="rise mt-11 flex flex-wrap items-center gap-x-8 gap-y-4" style={{ '--delay': '560ms' } as CSSProperties}>
-                <Button size="hero" className="bg-paper text-ink hover:bg-paper/90" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
-                <ArrowLink onClick={openDemo} className="text-paper/85 hover:text-paper">翻阅样书</ArrowLink>
+          <div className="hero-type relative mx-auto max-w-[1280px] px-5 pb-14 pt-28 sm:px-10 xl:pb-20 xl:pt-32">
+            {/* 三个块都显式定位：册子跨两行放在右侧，大字和正文各占左列一行。
+                只靠自动排布的话，先占了格子的册子会把大字挤到下一行（实测过）。 */}
+            <div className="xl:grid xl:grid-cols-[1fr_340px] xl:gap-x-12">
+              <div className="xl:col-span-2 xl:col-start-1 xl:row-start-1">
+                <p className="rise flex items-center gap-4 text-[14px] tracking-[0.34em] text-stage-gold">
+                  <span aria-hidden="true" className="draw-line h-px w-10 bg-stage-gold opacity-70" />
+                  家庭纪念册
+                </p>
+                <h1 id="home-title" className="mt-6 font-serif text-paper">
+                  <span className="line-reveal hero-lead font-medium leading-[1.1] tracking-[0.02em] text-paper/85"><span>把回忆</span></span>
+                  <span className="hero-display mt-1 block font-black leading-[1.04] tracking-[-0.02em]">
+                    {HERO_TITLE.map((char, index) => (
+                      <span
+                        key={`${char}${index}`}
+                        className={`ink-char${HERO_TITLE_GOLD.has(index) ? ' text-stage-gold' : ''}`}
+                        style={{ '--i': index, '--delay': '320ms' } as CSSProperties}
+                      >
+                        {char}
+                      </span>
+                    ))}
+                  </span>
+                </h1>
+                {/* 金线只走到左列末尾：再长就会一头撞进右侧的照片里 */}
+                <div className="hairline-gold draw-line mt-8 xl:mr-[388px]" style={{ '--delay': '1000ms' } as CSSProperties} />
               </div>
-              <ul className="rise mt-14 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65" style={{ '--delay': '700ms' } as CSSProperties}>
-                {HIGHLIGHTS.map((item) => (
-                  <li key={item} className="flex items-center gap-2.5">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-stage-gold" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
 
-            <div className="lg:pl-6">
-              <HeroCollage />
+              <div className="mt-8 xl:col-start-1 xl:row-start-2">
+                <p className="rise max-w-[34rem] text-[19px] leading-[1.85] text-paper/75" style={{ '--delay': '900ms' } as CSSProperties}>
+                  选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的纪念册。给爸妈，给伴侣，也给自己。
+                </p>
+                <div className="rise mt-9 flex flex-wrap items-center gap-x-8 gap-y-4" style={{ '--delay': '1040ms' } as CSSProperties}>
+                  <Button size="hero" className="bg-paper text-ink hover:bg-paper/90" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+                  <ArrowLink onClick={openDemo} className="text-paper/85 hover:text-paper">翻阅样书</ArrowLink>
+                </div>
+                <ul className="rise mt-10 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65" style={{ '--delay': '1180ms' } as CSSProperties}>
+                  {HIGHLIGHTS.map((item) => (
+                    <li key={item} className="flex items-center gap-2.5">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-stage-gold" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:self-end">
+                <HeroCollage />
+              </div>
             </div>
           </div>
 
-          <div className="hairline-gold draw-line draw-line-center mx-auto max-w-[1280px]" style={{ '--delay': '900ms' } as CSSProperties} />
+          <div className="hairline-gold draw-line draw-line-center mx-auto max-w-[1280px]" style={{ '--delay': '1300ms' } as CSSProperties} />
         </section>
 
         <StepsSection />

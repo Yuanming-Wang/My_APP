@@ -504,6 +504,45 @@ button:disabled {
   }
 }
 
+/* ── 首屏大字（批 4.25）：杂志封面式的字号层级 + 逐字显影 ─────────────
+   字号跟着版心宽度走（cqw），不跟视口走：1280 以上版心固定 1200px，再宽也不撑破版心。
+   不支持 cqw 的浏览器退回 vw，两套值在常见宽度下结果接近。 */
+@layer components {
+  .hero-type {
+    container-type: inline-size;
+  }
+
+  .hero-lead {
+    font-size: clamp(2rem, 4.6vw, 3.9rem);
+    font-size: clamp(2rem, 5.2cqw, 3.9rem);
+  }
+
+  .hero-display {
+    font-size: clamp(3.3rem, 9vw, 8.1rem);
+    font-size: clamp(3.3rem, 10.8cqw, 8.1rem);
+  }
+
+  /* 逐字显影：从一团模糊里清楚起来，像墨渗进纸 */
+  .ink-char {
+    display: inline-block;
+    animation: ink-in 1000ms var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--delay, 0ms) + var(--i, 0) * 80ms);
+  }
+}
+
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateY(0.18em);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
 /* ── 样书翻页：一张纸绕书脊转过去，背面是下一篇的照片 ───────────────
    透视挂在整张卡片上，纸页是卡片的直接子元素（中间不能隔带 overflow 的盒子，否则 3D 会被压平）。
    卡片本身不能 overflow-hidden：纸页立起来时靠近镜头的那一侧会变大，裁掉就露馅了。 */
