@@ -3,3 +3,6 @@ dist-sites
 
 # 本地验收截图与临时产物
 .screenshots/
+
+# WorkBuddy 本地记忆（不进仓库）
+.workbuddy/
