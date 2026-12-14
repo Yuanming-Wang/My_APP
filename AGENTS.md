@@ -4,6 +4,8 @@
 
 "旧时光 OldTime" — 面向 60+ 老人的数字纪念册 Web 应用。仓库只保留 Web 端。
 
+当前方向（2026-12-14 起）：要做商业级质感并允许新增功能，不再是「只加固不加功能」；见 [docs/WEB_STRATEGY.md](docs/WEB_STRATEGY.md) 第 0 节。
+
 ## Repo Structure
 
 ```
@@ -174,6 +176,11 @@ cd C:\oldtime && npm run db:backup -- --keep=14
   ![桌面上的两个图标：左边 Qoder 是当前这个工作区（在这里优化），右边 Qoder CN 是发布账号](docs/assets/qoder-accounts.png)
 - **优化、测试、提交、推送**在额度充足的账号里做：目录 `D:\My_APP`，分支 `codex/oldtime-redesign`。
 - **发布只交给 Qoder CN 的 Bot**，其他 agent 不要自己尝试发布。Qoder CN 额度很少，只让它发布，不要让它做优化。
+- 那个 Bot 是 Qoder CN 左侧聊天列表里**小黄鸭头像**的会话（名字显示为「Bot」或「Qoder Bot」，同一只鸭子可能开了多个会话）：
+
+  ![Qoder CN 聊天列表里的小黄鸭 Bot](docs/assets/qoder-cn-bot.png)
+
+  操作方式：点开这个小黄鸭会话 → 在底部输入框粘贴指令 → 发送。认不出是哪个会话就问用户。
 - 让别的 agent 指挥发布时，只发下面这段最小指令，不讲流程：
 
   ```
