@@ -11,6 +11,7 @@ import { ROUTES, ROUTE_PATHS } from './lib/constants'
 import { booksApi } from './lib/api'
 import { mapBook } from './lib/mappers'
 import { DEMO_BOOK } from './lib/demo'
+import { recallSharedBook, rememberSharedBook } from './lib/offline'
 import type { Book } from './types'
 
 type NavigatePage = (route: string, bookId?: string) => void
@@ -128,9 +129,14 @@ function SharedReaderRoute({ onNavigate }: { onNavigate: NavigatePage }) {
   })
   useOnlineRefetch(refetch, isError)
 
-  if (isPending) return <PageLoader />
-  if (isError || !data) return <ReaderError shared onNavigate={onNavigate} retry={() => void refetch()} />
-  return <ReaderPage key={data.id} book={data} shared onNavigate={onNavigate} />
+  // 断网兜底：打开过的分享链接留一份在本机，地铁里没信号也能再翻一遍刚看过的那本
+  const cached = useMemo(() => (slug ? recallSharedBook(slug) : undefined), [slug])
+  const book = data ?? cached
+  useEffect(() => { if (data && slug) rememberSharedBook(slug, data) }, [data, slug])
+
+  if (isPending && !book) return <PageLoader />
+  if (!book) return <ReaderError shared onNavigate={onNavigate} retry={() => void refetch()} />
+  return <ReaderPage key={book.id} book={book} shared offline={!data} onRetry={() => void refetch()} onNavigate={onNavigate} />
 }
 
 export default function App() {
@@ -149,6 +155,19 @@ export default function App() {
   // 恢复本机草稿：手机被杀进程后回来，照片和故事还在
   useEffect(() => {
     void useStore.getState().hydrateDraft()
+  }, [])
+
+  // 打开后悄悄把其余页面的代码取回来（合计约 20KB）：换页不用等，离线时这些页面也打得开。
+  // 只预取主流程的五个页面；协作、隐私、条款不预取。
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import('./components/pages/CreatePage')
+      void import('./components/pages/StoriesPage')
+      void import('./components/pages/GeneratingPage')
+      void import('./components/pages/ReaderPage')
+      void import('./components/pages/SharePage')
+    }, 1500)
+    return () => window.clearTimeout(timer)
   }, [])
 
   // 换页时整页轻轻浮上来。第一次打开不播：首屏自己有入场编排，再叠一层淡入只会拖慢第一眼。

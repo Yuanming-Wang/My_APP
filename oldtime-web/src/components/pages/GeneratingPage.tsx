@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleAlert, RotateCcw } from 'lucide-react'
+import { ArrowLeft, CircleAlert, RotateCcw, WifiOff } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { Button } from '../ui/Button'
 import { BookMock } from '../ui/BookMock'
@@ -20,6 +20,8 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
   const queryClient = useQueryClient()
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
+  // 断网不是失败：照片、故事和录音都还在本机，联网后自动接着装订
+  const [waiting, setWaiting] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -30,10 +32,21 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
         queryClient.setQueryData<Book[]>(['books'], (books) => books && [book, ...books.filter((item) => item.id !== book.id)])
         onNavigate(ROUTES.READER, book.id)
       },
-      (err: unknown) => { if (active) setError(err instanceof Error ? err.message : TEXTS.GENERATE_FAILED) },
+      (err: unknown) => {
+        if (!active) return
+        if (!navigator.onLine) { setWaiting(true); return }
+        setError(err instanceof Error ? err.message : TEXTS.GENERATE_FAILED)
+      },
     )
     return () => { active = false }
   }, [attempt, generate, onNavigate, queryClient])
+
+  useEffect(() => {
+    if (!waiting) return
+    const resume = () => { setWaiting(false); setAttempt((value) => value + 1) }
+    window.addEventListener('online', resume)
+    return () => window.removeEventListener('online', resume)
+  }, [waiting])
 
   const cover = draftMedia[0]
   const coverUrl = cover?.thumbnailUrl || cover?.previewUrl
@@ -49,8 +62,8 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
 
         <PageHeader
           label="第 3 步 · 装订成书"
-          title={error ? '暂时未能装订' : '正在装订纪念册'}
-          description={error || status}
+          title={error ? '暂时未能装订' : waiting ? '网络暂时断了' : '正在装订纪念册'}
+          description={error || (waiting ? '照片、故事和录音都还在。恢复联网后会自动继续装订，不用重新选。' : status)}
         />
 
         <div className="mt-8 grid items-center gap-8 sm:mt-10 lg:grid-cols-[0.85fr_1fr] lg:gap-16">
@@ -79,6 +92,19 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
                   )}
                   <Button size="lg" variant={hasDraft ? 'secondary' : 'primary'} icon={<ArrowLeft size={17} />} onClick={() => onNavigate(hasDraft ? ROUTES.STORIES : ROUTES.CREATE)}>
                     {hasDraft ? '返回故事' : '返回选照片'}
+                  </Button>
+                </div>
+              </div>
+            ) : waiting ? (
+              <div role="status">
+                <WifiOff size={29} className="mb-4 text-gold" aria-hidden="true" />
+                <p className="text-lg leading-relaxed text-ink-soft">正在等待网络恢复…</p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Button size="lg" icon={<RotateCcw size={17} />} onClick={() => { setWaiting(false); setAttempt((value) => value + 1) }}>
+                    重新装订
+                  </Button>
+                  <Button size="lg" variant="secondary" icon={<ArrowLeft size={17} />} onClick={() => onNavigate(ROUTES.STORIES)}>
+                    返回故事
                   </Button>
                 </div>
               </div>

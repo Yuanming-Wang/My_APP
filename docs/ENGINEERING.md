@@ -107,11 +107,11 @@ D:\My_APP
 | OpenAPI 契约 | `GET /api/openapi.json`，定义在 `server/openapi.js` |
 | 数据库迁移 | 版本化迁移，`user_version = 4` |
 | 云端后端 | Qoder Sites Edge Function 实现同一套接口；数据库 SDK 只有 `select(含 count)/eq/is/gte/order/limit/range/single/insert/update/delete`，没有 `.in/.not/.like/.or/.maybeSingle`，改动语义时两侧一起改 |
-| 测试 | 单元 23 项（vitest）、Express 26 项、云端函数 17 项；`npm run test:all` 一起跑 |
+| 测试 | 单元 27 项（vitest）、Express 26 项、云端函数 17 项；`npm run test:all` 一起跑 |
 | CI | GitHub Actions：`npm ci` + lint + `test:all` + `build` + `build:sites` + `npm audit --omit=dev --audit-level=high` |
-| 性能预算 | `scripts/check-budgets.mjs` 挂在 `build:sites` 链尾：入口 50 / vendor 65 / runtime 5 / 首屏 115 / 单个惰性块 15 / 合计 160 KB（gzip），超限构建失败 |
+| 性能预算 | `scripts/check-budgets.mjs` 挂在 `build:sites` 链尾：入口 50 / vendor 65 / runtime 5 / 首屏 115 / 单个惰性块 15 / 合计 168 KB（gzip），超限构建失败 |
 | 草稿续作 | 草稿源文件与文本持久化在 IndexedDB，重开页面自动恢复并提示；`pagehide` / 切后台时补写，清空草稿时删除记录 |
-| 真 PWA（安装/离线/分享目标/推送） | 安装与外壳缓存已可用；离线只有文字和草稿兜底，照片、录音、视频和推送仍缺失 |
+| 真 PWA（安装/离线/分享目标/推送） | 安装与外壳缓存已可用；最近读过的两本书的照片和录音缓存在本机，断网可翻；装订到一半断网会等联网后自动续传；视频、推送仍缺失 |
 | PDF / 打印导出 | 阅读页可调起浏览器打印，包含封面、各篇和证书；录音与视频在电子书中播放 |
 | 主题 / BGM / 会员 | 缺失 |
 
@@ -132,7 +132,7 @@ D:\My_APP
 | 登录/账号 | 匿名 owner cookie；演示验证码接口已移除 | 按“无登录”处理 |
 | 留言/点赞 | 未实现 | 目标能力，不宣称已完成 |
 | 会员/支付/水印 | 未实现 | 后置 |
-| PWA | manifest + SW（外壳与带哈希产物缓存）；断网靠 localStorage / IndexedDB 兜底文字与草稿 | 离线媒体、推送待做 |
+| PWA | manifest + SW（外壳、带哈希产物、最近两本书的照片和录音）；书籍文本靠 localStorage / IndexedDB 兜底 | 离线视频、推送待做 |
 
 结论：**产品方案和当前实现确实有差距，但不是文档错误，而是“目标 vs 现状”。** 文档已按这个边界标注：目标和现状分开，避免把未实现的能力写成已完成。
 
@@ -154,7 +154,7 @@ D:\My_APP
 | API 契约不统一 | 响应仍是 snake_case 直接透出；请求边界有 Zod、契约有 OpenAPI，前端靠 `src/lib/mappers.ts` 映射 |
 | 无类型边界 | 请求边界已用 Zod；`src/lib/api.ts`、`src/lib/mappers.ts` 仍有 `any` |
 | 浏览器 E2E 尚未接入 CI | 有本地验收脚本 `scripts/acceptance.mjs`（无头 Chrome 跑桌面与移动关键流程），但没挂到 `package.json` 和 CI；CI 只跑 lint、`test:all`、两套 build、audit |
-| PWA 不完整 | SW 只缓存外壳和带哈希产物，`/api`、`/functions`、`/uploads` 一律不缓存；离线只有文字和草稿，媒体与推送缺失 |
+| PWA 不完整 | SW 缓存外壳、带哈希产物和最近两本书的照片录音，`/api` 其余接口不缓存；离线视频、推送缺失；线上站点的媒体会 302 到跨域签名地址，这条离线路径没有在真实站点上验证过 |
 | 两侧体积上限不一致 | 本地 Express 视频 200 MB、录音 20 MB，云端单个对象 10 MiB；前端按构建形态切换拦截值，用户体验不一致 |
 | 云端档案编号用 UTC 年 | Sites 侧 `archive_no` 按 `getUTCFullYear()` 取号，元旦 00:00–08:00（北京时间）会差一年；本地 Express 用服务器本地年 |
 | 写入冲突只覆盖草稿文字 | 条件写入（带 `base`，冲突返回 409）只作用于协作草稿的照片文字；成书后的书籍编辑仍是最后写入者获胜，本机暂存也只在同一浏览器有效 |

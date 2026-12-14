@@ -99,9 +99,9 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - **Cloud**: `sites-function/` 是同一套 API 的 Qoder Sites Edge Function 版，数据库 SDK 只有 select/eq/is/gte/order/limit/range/single/insert/update/delete，不要用 `.in/.not/.like/.or/.maybeSingle`；改动后端语义时两边一起改。
 - **OpenAPI**: `GET /api/openapi.json`，契约定义在 `server/openapi.js`。
 - **Uploads**: `server/uploads/`（gitignore），Sharp 压缩并生成缩略图；音频在 `server/uploads/audios/`。
-- **Tests**: `src/lib/__tests__/*.test.ts`（vitest）覆盖文案生成、本地日期、并发池、字段映射；`server/tests/api.test.js` 覆盖 owner 隔离、分享、成书后编辑、软删除与恢复、资产清理、草稿状态、录音、故事正文保留、上传校验、配额、限流、安全头、请求编号、备份恢复、校验与 OpenAPI；`sites-backend/tests/function.test.mjs` 覆盖云端函数。
+- **Tests**: `src/lib/__tests__/*.test.ts`（vitest）覆盖文案生成、本地日期、并发池、字段映射、离线地址收集；`server/tests/api.test.js` 覆盖 owner 隔离、分享、成书后编辑、软删除与恢复、资产清理、草稿状态、录音、故事正文保留、上传校验、配额、限流、安全头、请求编号、备份恢复、校验与 OpenAPI；`sites-backend/tests/function.test.mjs` 覆盖云端函数。
 - **CI**: `.github/workflows/ci.yml`，push/PR 跑 `npm ci` / `lint` / `test:all` / `build` / `build:sites` / `npm audit`。
-- **PWA**: `public/manifest.json` + `public/sw.js`，目前只是安装/缓存壳。
+- **PWA**: `public/manifest.json` + `public/sw.js` + `public/sw-register.js`。SW 缓存外壳、带哈希产物，以及最近读过的两本书的照片和录音（页面打开书时通过 `src/lib/offline.ts` 发消息指定）；`/api` 其余接口不缓存。`sw-register.js` 在 `localhost` / `127.0.0.1` 上会注销 SW 并清空缓存，所以**实测 Service Worker 要用 `*.localhost` 域名**（Chrome 视为安全上下文，加 `--host-resolver-rules="MAP oldtime.localhost 127.0.0.1"`）。
 - **Max photos**: 12（与产品方案一致）。
 - **UI language**: 全部中文。
 

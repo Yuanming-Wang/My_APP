@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
+import { pinBookForOffline } from '../../lib/offline'
 import { BookEditor } from '../books/BookEditor'
 import { BookAudio, BookImage, BookVideo } from '../ui/BookMedia'
 import { BookMock } from '../ui/BookMock'
@@ -18,7 +19,7 @@ import { Button } from '../ui/Button'
  * 封面页：屏幕上是一本立着的册子加一页版权信息（首页主视觉看到的那本书，就是打开后的这一本）；
  * 打印时仍用左右两栏的平面版式，A4 上更好排。
  */
-function Cover({ book, printable = false, onStart }: { book: Book; printable?: boolean; onStart?: () => void }) {
+function Cover({ book, printable = false, keptOffline = false, onStart }: { book: Book; printable?: boolean; keptOffline?: boolean; onStart?: () => void }) {
   if (!printable) {
     return (
       /* 封面页和首页首屏是同一个场景：册子站在暖深棕的舞台上。打开一本书，就该像走进一间展厅 */
@@ -59,6 +60,12 @@ function Cover({ book, printable = false, onStart }: { book: Book; printable?: b
           {onStart && book.pages.length > 0 && (
             <div className="rise mt-9" style={{ '--delay': '480ms' } as CSSProperties}>
               <Button size="lg" className="bg-paper text-ink hover:bg-paper/90" onClick={onStart}>开始翻阅</Button>
+              {keptOffline && (
+                <p className="mt-4 flex items-center gap-2 text-sm text-paper/60">
+                  <Check size={16} strokeWidth={2} aria-hidden="true" className="text-stage-gold" />
+                  已保存在本机，断网也能翻阅
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -187,6 +194,13 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
   const [editor, setEditor] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [showContents, setShowContents] = useState(false)
+  // 照片和录音存一份在本机：断网也能翻。ReaderPage 以 book.id 为 key，换一本书会重新挂载，状态自然归零
+  const [keptOffline, setKeptOffline] = useState(false)
+  useEffect(() => {
+    let active = true
+    void pinBookForOffline(book).then((ok) => { if (active) setKeptOffline(ok) })
+    return () => { active = false }
+  }, [book])
   const printRef = useRef<HTMLDivElement>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const last = book.pages.length + 1
@@ -398,7 +412,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
           <div className="border-b border-gold/25 bg-gold-soft/70" role="status">
             <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-ink-soft sm:px-8">
               <WifiOff size={17} className="shrink-0 text-gold" aria-hidden="true" />
-              <span>暂时连不上网络，正在显示保存在本机的版本；恢复联网后，照片和录音会自动重新加载。</span>
+              <span>暂时连不上网络，正在显示保存在本机的版本；恢复联网后会自动更新。</span>
               {onRetry && <button type="button" onClick={onRetry} className="ml-auto min-h-11 shrink-0 px-2 font-medium text-moss underline underline-offset-4">再试一次</button>}
             </div>
           </div>
@@ -423,7 +437,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
 
           <div className="min-w-0 [perspective:1600px]">
             <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className={`touch-pan-y ${direction === 'open' ? 'rise' : direction === 'next' ? 'page-turn-next' : 'page-turn-prev'}`}>
-              {index === 0 ? <Cover book={book} onStart={() => turn(1)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
+              {index === 0 ? <Cover book={book} keptOffline={keptOffline} onStart={() => turn(1)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
             </div>
 
             <nav aria-label="翻页" className="mt-5 flex items-center justify-between gap-2 rounded-card border border-line bg-surface p-2">

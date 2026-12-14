@@ -1,4 +1,6 @@
+import { Download } from 'lucide-react'
 import { APP_NAME, APP_SLOGAN, ROUTES } from '../../lib/constants'
+import { useInstallPrompt } from '../../hooks/useInstallPrompt'
 import { BrandMark } from '../ui/BrandMark'
 
 /**
@@ -6,6 +8,7 @@ import { BrandMark } from '../ui/BrandMark'
  * 底色是比墨色浅一档的暖深色（stage），不是纯墨色——大面积铺开时墨色太闷。
  */
 export function SiteFooter({ onNavigate }: { onNavigate?: (route: string) => void }) {
+  const install = useInstallPrompt()
   return (
     <footer className="grain grain-dark bg-stage text-paper">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-10 sm:py-20">
@@ -26,7 +29,15 @@ export function SiteFooter({ onNavigate }: { onNavigate?: (route: string) => voi
                 </button>
               </p>
             ) : null}
-            <p className="mt-1">© 2026 {APP_NAME}</p>
+            <p className="mt-1">
+              © 2026 {APP_NAME}
+              {install.available && (
+                <button type="button" onClick={() => void install.install()} className="ml-5 inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4 transition-colors hover:text-paper">
+                  <Download size={16} aria-hidden="true" />
+                  安装到桌面
+                </button>
+              )}
+            </p>
           </div>
         </div>
       </div>
