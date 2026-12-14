@@ -11,7 +11,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants = {
   primary:
-    'shine bg-ink text-canvas font-medium shadow-[0_1px_2px_rgba(43,36,27,0.18)] hover:bg-[#3A3126] active:scale-[0.99]',
+    'bg-ink text-canvas font-medium shadow-[0_1px_2px_rgba(43,36,27,0.18)] hover:bg-[#3A3126] active:scale-[0.99]',
   secondary:
     'bg-surface text-ink font-medium border border-line-strong hover:border-ink hover:bg-elevated active:scale-[0.99]',
   ghost:

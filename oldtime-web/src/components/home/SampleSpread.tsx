@@ -31,7 +31,7 @@ export function SampleSpread({ onOpen }: { onOpen: () => void }) {
                 height="1050"
                 loading="lazy"
                 decoding="async"
-                className="ken-burns aspect-[4/3] w-full object-cover md:absolute md:inset-0 md:size-full"
+                className="aspect-[4/3] w-full object-cover md:absolute md:inset-0 md:size-full"
               />
               <span className="numeral absolute bottom-3 left-4 rounded-full bg-paper/90 px-2.5 py-0.5 text-sm">01</span>
             </div>

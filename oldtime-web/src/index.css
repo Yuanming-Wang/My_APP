@@ -332,81 +332,46 @@ button:disabled {
   }
 }
 
-/* ── 质感与动效（批 4.14）────────────────────────────────────
-   方向变了：不再只按「老人能用」做，而是让全家人第一眼被打动。
-   可读性一点不让（字号、对比度、触控目标都没动），加的是光影、层次和会呼吸的东西。 */
+/* ── 质感与动效（批 4.15：撤掉扫光/光晕/推近，只留慢而大的东西）──────── */
 
 @layer components {
-  /* 暖色光晕：页面不再是一张平涂的米白，顶部两团极淡的光把视线引向主视觉 */
-  .aura {
-    background-color: var(--canvas);
-    background-image:
-      radial-gradient(64rem 42rem at 8% -12%, rgba(168, 135, 76, 0.16), transparent 62%),
-      radial-gradient(52rem 38rem at 96% 4%, rgba(181, 84, 54, 0.11), transparent 64%),
-      radial-gradient(40rem 30rem at 50% 100%, rgba(63, 80, 60, 0.07), transparent 66%);
-    background-attachment: fixed;
+  /* 深色区的胶片颗粒：让大面积暗部有空气，不发"塑料光" */
+  .grain-dark::after {
+    opacity: 0.06;
+    mix-blend-mode: overlay;
   }
 
-  /* 主按钮：指针扫过时一道柔光划过。不用发光、不用渐变文字 */
-  .shine {
-    position: relative;
+  /* 标题逐行从遮罩里升起来：慢、有重量，不闪不跳 */
+  .line-reveal {
+    display: block;
     overflow: hidden;
+    padding-bottom: 0.12em;
   }
 
-  .shine::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(110deg, transparent 32%, rgba(255, 252, 245, 0.26) 50%, transparent 68%);
-    transform: translateX(-125%);
-    transition: transform 900ms var(--ease-out-expo);
+  .line-reveal > span {
+    display: block;
+    transform: translateY(108%);
+    animation: line-up 1000ms var(--ease-out-expo) forwards;
+    animation-delay: var(--delay, 0ms);
   }
 
-  .shine:hover::after,
-  .shine:focus-visible::after {
-    transform: translateX(125%);
-  }
-
-  /* 照片缓慢推近：像有人把镜头慢慢凑近，页面因此「活着」 */
-  .ken-burns {
-    animation: ken-burns 22s ease-in-out infinite alternate;
-    will-change: transform;
-  }
-
-  /* 深色带里一团缓慢游走的光 */
-  .drift {
-    animation: drift 26s ease-in-out infinite;
-    will-change: transform;
+  /* 细金线：区块之间的装订线 */
+  .hairline-gold {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold) 18%, var(--gold) 82%, transparent);
+    opacity: 0.55;
   }
 }
 
-@keyframes ken-burns {
-  from {
-    transform: scale(1);
-  }
+@keyframes line-up {
   to {
-    transform: scale(1.07);
-  }
-}
-
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(7%, 5%, 0) scale(1.12);
+    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ken-burns,
-  .drift {
+  .line-reveal > span {
     animation: none;
-  }
-
-  .shine::after {
-    transition: none;
+    transform: none;
   }
 }

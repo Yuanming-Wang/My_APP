@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
@@ -50,6 +51,14 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
   const [query, setQuery] = useState('')
   const [trashOpen, setTrashOpen] = useState(false)
   const [deleting, setDeleting] = useState<Book | null>(null)
+  // 顶栏盖在深色首屏上时是透明的；滑出首屏后变成实底浅色
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 48)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   const personalBooks = books.filter((book) => !book.isDemo)
   const keyword = query.trim().toLocaleLowerCase()
   const results = personalBooks.filter((book) => `${book.title} ${book.ownerName}`.toLocaleLowerCase().includes(keyword))
@@ -74,63 +83,72 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="aura text-ink">
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-10">
+    <div className="bg-canvas text-ink">
+      <header
+        className={`fixed inset-x-0 top-0 z-40 transition-colors duration-500 ${
+          scrolled ? 'border-b border-line bg-canvas/90 backdrop-blur-md' : 'bg-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-[76px] max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-10">
           <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="旧时光，回到顶部">
-            <BrandMark />
+            <BrandMark inverse={!scrolled} />
           </button>
 
-          <nav className="hidden items-center gap-8 md:flex" aria-label="主导航">
+          <nav className="hidden items-center gap-9 md:flex" aria-label="主导航">
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.target}
                 type="button"
                 onClick={() => scrollTo(item.target)}
-                className="min-h-11 text-[17px] font-medium text-ink-soft transition-colors hover:text-ink"
+                className={`min-h-11 text-[17px] font-medium transition-colors ${
+                  scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
+                }`}
               >
                 {item.label}
               </button>
             ))}
           </nav>
 
-          <Button size="md" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+          <Button size="md" className={scrolled ? undefined : 'bg-paper text-ink hover:bg-paper/90'} onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
         </div>
       </header>
 
       <main>
-        {/* 主视觉：文字和「人 + 书」是一个构图 */}
-        <section className="mx-auto max-w-[1200px] px-5 pt-8 sm:px-10 sm:pt-12" aria-labelledby="home-title">
-          <div className="grain overflow-hidden rounded-module border border-line bg-surface shadow-card lg:grid lg:grid-cols-[1.04fr_0.96fr]">
-            <div className="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-16">
-              <p className="flex items-center gap-3 text-[15px] font-medium tracking-[0.2em] text-moss">
-                <span aria-hidden="true" className="h-px w-8 bg-signal" />
+        {/* 主视觉：深色沉浸式首屏。整页的"贵气"由这一屏定调——墨色底、胶片颗粒、杂志级大字 */}
+        <section className="grain grain-dark relative overflow-hidden bg-ink text-paper" aria-labelledby="home-title">
+          <div className="relative mx-auto grid min-h-[92vh] max-w-[1280px] items-center gap-12 px-5 pb-20 pt-28 sm:px-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-28 lg:pt-40">
+            <div>
+              <p className="flex items-center gap-4 text-[14px] tracking-[0.34em] text-gold">
+                <span aria-hidden="true" className="h-px w-10 bg-gold/70" />
                 家庭纪念册
               </p>
-              <h1 id="home-title" className="mt-6 font-serif text-[clamp(2.6rem,5.2vw,4.6rem)] font-semibold leading-[1.14] tracking-tight">
-                把回忆<br />做成一本书。
+              <h1 id="home-title" className="mt-8 font-serif text-[clamp(2.9rem,6.6vw,5.8rem)] font-semibold leading-[1.06] tracking-[-0.01em]">
+                <span className="line-reveal"><span>把回忆</span></span>
+                <span className="line-reveal" style={{ '--delay': '140ms' } as CSSProperties}><span>做成一本书。</span></span>
               </h1>
-              <p className="mt-6 max-w-[420px] text-[19px] leading-[1.8] text-ink-soft">
+              <p className="mt-9 max-w-[30rem] text-[19px] leading-[1.85] text-paper/75">
                 选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的纪念册。给爸妈，给伴侣，也给自己。
               </p>
-              <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
-                <Button size="hero" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
-                <ArrowLink onClick={openDemo}>翻阅样书</ArrowLink>
+              <div className="mt-11 flex flex-wrap items-center gap-x-8 gap-y-4">
+                <Button size="hero" className="bg-paper text-ink hover:bg-paper/90" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+                <ArrowLink onClick={openDemo} className="text-paper/85 hover:text-paper">翻阅样书</ArrowLink>
               </div>
-              <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-6 text-[16px] text-ink-soft">
+              <ul className="mt-14 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65">
                 {HIGHLIGHTS.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-signal" />
+                  <li key={item} className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-gold" />
                     {item}
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="border-t border-line bg-soft px-6 py-12 sm:px-12 sm:py-16 lg:border-l lg:border-t-0 lg:py-20">
+            <div className="lg:pl-6">
               <HeroCollage />
             </div>
           </div>
+
+          <div className="hairline-gold mx-auto max-w-[1280px]" />
         </section>
 
         <StepsSection />
