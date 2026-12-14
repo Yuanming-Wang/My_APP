@@ -38,6 +38,7 @@ export const ROUTES = {
   SHARE: 'share',
   PRIVACY: 'privacy',
   TERMS: 'terms',
+  ACCOUNT: 'account',
 } as const
 
 export const ROUTE_PATHS: Record<string, string> = {
@@ -49,6 +50,7 @@ export const ROUTE_PATHS: Record<string, string> = {
   [ROUTES.SHARE]: '/share',
   [ROUTES.PRIVACY]: '/privacy',
   [ROUTES.TERMS]: '/terms',
+  [ROUTES.ACCOUNT]: '/account',
 }
 
 // 文案

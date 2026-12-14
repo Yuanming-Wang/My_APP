@@ -100,6 +100,100 @@ export const openapi = {
     '/health': {
       get: { summary: '健康检查', responses: { 200: { description: 'OK' } } },
     },
+    '/auth/register': {
+      post: {
+        summary: '注册账号；本机匿名身份下的书、草稿、照片录音归到这个账号',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['account', 'password'],
+                properties: {
+                  account: { type: 'string', description: '中国大陆手机号或邮箱，统一小写' },
+                  password: { type: 'string', minLength: 8, maxLength: 64 },
+                  displayName: { type: 'string', maxLength: 20 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: '注册成功，返回会话令牌和一次性恢复码' },
+          400: { description: '账号或密码格式不对' },
+          409: { description: '账号已注册' },
+        },
+      },
+    },
+    '/auth/login': {
+      post: {
+        summary: '登录；本机匿名身份下的书、草稿、照片录音归到这个账号',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['account', 'password'],
+                properties: { account: { type: 'string' }, password: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: '登录成功，返回会话令牌' },
+          401: { description: '账号或密码不正确' },
+          429: { description: '连续 5 次密码错，锁定 15 分钟' },
+        },
+      },
+    },
+    '/auth/logout': {
+      post: { summary: '退出登录；书架回到本机匿名身份', responses: { 200: { description: '已退出' } } },
+    },
+    '/auth/me': {
+      get: { summary: '当前登录的账号', responses: { 200: { description: '账号信息；未登录时 user 为 null' } } },
+    },
+    '/auth/password': {
+      post: {
+        summary: '修改密码（需登录）；其他设备的会话全部失效',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['currentPassword', 'newPassword'],
+                properties: { currentPassword: { type: 'string' }, newPassword: { type: 'string', minLength: 8, maxLength: 64 } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: '修改成功，返回新的会话令牌' }, 401: { description: '未登录或当前密码不正确' } },
+      },
+    },
+    '/auth/recover': {
+      post: {
+        summary: '用一次性恢复码重设密码；返回一张新的恢复码',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['account', 'recoveryCode', 'newPassword'],
+                properties: {
+                  account: { type: 'string' },
+                  recoveryCode: { type: 'string', description: '16 位，分四组' },
+                  newPassword: { type: 'string', minLength: 8, maxLength: 64 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: '重设成功' }, 401: { description: '账号或恢复码不正确' } },
+      },
+    },
     '/books': {
       get: {
         summary: '获取当前 owner 的书籍列表',

@@ -543,6 +543,24 @@ button:disabled {
   }
 }
 
+/* ── 阅读器大字（批 4.25）─────────────────────────────────────────
+   大字不是只把正文放大一点：根字号 16px → 20px，标题、目录、页码、封面、证书和间距一起长；
+   正文再额外加大一档（见 ReaderPage）；按钮上的字号是 px 写死的、不会跟着 rem 长，这里一并提到 21px。 */
+html.reader-large {
+  font-size: 125%;
+}
+
+html.reader-large .reader-screen button {
+  font-size: 1.0625rem;
+}
+
+/* 手机上大字模式的工具栏会换行到三排，吸顶会吃掉两成屏幕：改成不吸顶，把地方让给正文 */
+@media (max-width: 639px) {
+  html.reader-large .reader-screen > header {
+    position: static;
+  }
+}
+
 /* ── 样书翻页：一张纸绕书脊转过去，背面是下一篇的照片 ───────────────
    透视挂在整张卡片上，纸页是卡片的直接子元素（中间不能隔带 overflow 的盒子，否则 3D 会被压平）。
    卡片本身不能 overflow-hidden：纸页立起来时靠近镜头的那一侧会变大，裁掉就露馅了。 */

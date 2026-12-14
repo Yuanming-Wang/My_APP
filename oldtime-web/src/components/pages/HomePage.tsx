@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
+import { useAuthUser } from '../../hooks/useAuth'
 import { booksApi } from '../../lib/api'
 import { ROUTES } from '../../lib/constants'
 import { DEMO_BOOK } from '../../lib/demo'
@@ -52,6 +53,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
   const books = useStore((state) => state.books)
   const hasDraft = useStore((state) => Boolean(state.draftMedia.length || state.ownerName.trim()))
   const showToast = useStore((state) => state.showToast)
+  const { data: user } = useAuthUser()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [trashOpen, setTrashOpen] = useState(false)
@@ -139,9 +141,29 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => onNavigate(ROUTES.ACCOUNT)}
+              className={`min-h-11 text-[17px] font-medium transition-colors ${
+                scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
+              }`}
+            >
+              {user ? user.displayName || '我的账号' : '登录'}
+            </button>
           </nav>
 
-          <Button size="md" className={scrolled ? undefined : 'bg-paper text-ink hover:bg-paper/90'} onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+          <div className="flex items-center gap-1 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate(ROUTES.ACCOUNT)}
+              className={`min-h-11 px-1 text-[16px] font-medium transition-colors md:hidden ${
+                scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
+              }`}
+            >
+              {user ? '账号' : '登录'}
+            </button>
+            <Button size="md" className={scrolled ? undefined : 'bg-paper text-ink hover:bg-paper/90'} onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+          </div>
         </div>
       </header>
 

@@ -2,6 +2,26 @@ import { API_BASE, REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, getOwnerId } from './c
 
 export { compressImage, createThumbnail } from './image'
 
+const SESSION_KEY = 'oldtime-session-token'
+
+/** 会话令牌：登录后服务端只存它的哈希；浏览器这里存一份，随每个请求用 X-Session-Token 发送。 */
+export function getSessionToken(): string {
+  try {
+    return localStorage.getItem(SESSION_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setSessionToken(token: string): void {
+  try {
+    if (token) localStorage.setItem(SESSION_KEY, token)
+    else localStorage.removeItem(SESSION_KEY)
+  } catch {
+    /* 隐私模式写入失败：本次靠 HttpOnly cookie 维持登录 */
+  }
+}
+
 type ErrorBody = { error?: string; details?: unknown }
 
 /** 平台/网关技术错误码 → 面向老人的中文文案；未收录的代码不直接展示 */
@@ -62,6 +82,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       headers: {
         'Content-Type': 'application/json',
         'X-Owner-Id': getOwnerId(),
+        ...(getSessionToken() ? { 'X-Session-Token': getSessionToken() } : {}),
         ...(options.headers as Record<string, string> | undefined),
       },
     })
@@ -86,7 +107,7 @@ async function uploadForm<T>(path: string, formData: FormData, fallback: string)
     const res = await fetch(`${API_BASE}${path}`, {
       method: 'POST',
       body: formData,
-      headers: { 'X-Owner-Id': getOwnerId() },
+      headers: { 'X-Owner-Id': getOwnerId(), ...(getSessionToken() ? { 'X-Session-Token': getSessionToken() } : {}) },
       signal: controller.signal,
     })
 
@@ -279,4 +300,50 @@ export const draftsApi = {
 
   delete: (draftId: string) =>
     request<{ success: boolean }>(`/drafts/${draftId}`, { method: 'DELETE' }),
+}
+
+// 账号 API（本地 Express 与 Qoder Sites 同一套接口、同一套响应形状）
+export interface AuthUser {
+  id: string
+  account: string
+  displayName: string
+  createdAt: string
+}
+
+export interface AuthResult {
+  user: AuthUser
+  token: string
+  recoveryCode?: string
+  claimed?: { books: number; drafts: number; assets: number }
+}
+
+export const authApi = {
+  me: () =>
+    request<{ success: boolean; data: { user: AuthUser | null } }>('/auth/me').then((res) => res.data.user),
+
+  register: (input: { account: string; password: string; displayName?: string }) =>
+    request<{ success: boolean; data: AuthResult }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((res) => res.data),
+
+  login: (input: { account: string; password: string }) =>
+    request<{ success: boolean; data: AuthResult }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((res) => res.data),
+
+  logout: () => request<{ success: boolean; data: { ok: boolean } }>('/auth/logout', { method: 'POST' }),
+
+  changePassword: (input: { currentPassword: string; newPassword: string }) =>
+    request<{ success: boolean; data: { token: string } }>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((res) => res.data),
+
+  recover: (input: { account: string; recoveryCode: string; newPassword: string }) =>
+    request<{ success: boolean; data: AuthResult }>('/auth/recover', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((res) => res.data),
 }

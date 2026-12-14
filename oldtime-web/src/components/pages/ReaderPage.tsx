@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
+import { useStore } from '../../hooks/useStore'
 import { pinBookForOffline } from '../../lib/offline'
 import { BookEditor } from '../books/BookEditor'
 import { BookAudio, BookImage, BookVideo } from '../ui/BookMedia'
@@ -19,7 +20,7 @@ import { Button } from '../ui/Button'
  * 封面页：屏幕上是一本立着的册子加一页版权信息（首页主视觉看到的那本书，就是打开后的这一本）；
  * 打印时仍用左右两栏的平面版式，A4 上更好排。
  */
-function Cover({ book, printable = false, keptOffline = false, onStart }: { book: Book; printable?: boolean; keptOffline?: boolean; onStart?: () => void }) {
+function Cover({ book, printable = false, keptOffline = false, onStart, large = false, onLarge }: { book: Book; printable?: boolean; keptOffline?: boolean; onStart?: () => void; large?: boolean; onLarge?: () => void }) {
   if (!printable) {
     return (
       /* 封面页和首页首屏是同一个场景：册子站在暖深棕的舞台上。打开一本书，就该像走进一间展厅 */
@@ -60,6 +61,18 @@ function Cover({ book, printable = false, keptOffline = false, onStart }: { book
           {onStart && book.pages.length > 0 && (
             <div className="rise mt-9" style={{ '--delay': '480ms' } as CSSProperties}>
               <Button size="lg" className="bg-paper text-ink hover:bg-paper/90" onClick={onStart}>开始翻阅</Button>
+              {/* 老人第一眼落在封面上：字太小的入口就放在这里，不用去工具栏里找 */}
+              {onLarge && !large && (
+                <button type="button" onClick={onLarge} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-control border border-paper/30 px-4 text-base font-medium text-paper/90 transition-colors hover:border-paper/60 hover:text-paper">
+                  <Type size={19} aria-hidden="true" /> 字太小？点这里换成大字
+                </button>
+              )}
+              {large && (
+                <p className="mt-4 flex items-center gap-2 text-sm text-paper/60">
+                  <Check size={16} strokeWidth={2} aria-hidden="true" className="text-stage-gold" />
+                  已换成大字
+                </p>
+              )}
               {keptOffline && (
                 <p className="mt-4 flex items-center gap-2 text-sm text-paper/60">
                   <Check size={16} strokeWidth={2} aria-hidden="true" className="text-stage-gold" />
@@ -125,9 +138,9 @@ function Chapter({ page, large, printable = false }: { page: BookPage; large?: b
           <p className="numeral text-sm">第 {page.pageIndex} 篇</p>
           <span aria-hidden="true" className="h-px flex-1 bg-paper-line" />
         </div>
-        <h1 className="mt-3 break-words font-serif text-3xl font-semibold leading-snug text-paper-ink sm:text-4xl">{page.chapterTitle}</h1>
+        <h1 className={`mt-3 break-words font-serif font-semibold leading-snug text-paper-ink ${large ? 'text-[2.25rem] sm:text-[2.75rem]' : 'text-3xl sm:text-4xl'}`}>{page.chapterTitle}</h1>
         {(page.polishedStory || page.rawStory) && (
-          <p className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${large ? 'text-[25px]' : 'text-xl'}`}>
+          <p className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${large ? 'text-[1.375rem] sm:text-[1.625rem]' : 'text-xl'}`}>
             {page.polishedStory || page.rawStory}
           </p>
         )}
@@ -161,9 +174,9 @@ function Certificate({ book }: { book: Book }) {
             <BookOpen size={22} strokeWidth={1.7} />
           </span>
           <p className="mt-5 text-sm font-medium tracking-[0.32em] text-paper-accent">旧时光</p>
-          <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[0.08em] text-paper-ink sm:text-[42px]">收藏证书</h1>
+          <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[0.08em] text-paper-ink sm:text-[2.625rem]">收藏证书</h1>
           <span aria-hidden="true" className="draw-line draw-line-center mt-6 h-px w-16 bg-paper-accent/50" style={{ '--delay': '620ms' } as CSSProperties} />
-          <p className="mx-auto mt-7 max-w-lg text-balance break-words font-serif text-2xl text-paper-ink sm:text-[28px]">《{book.title}》</p>
+          <p className="mx-auto mt-7 max-w-lg text-balance break-words font-serif text-2xl text-paper-ink sm:text-[1.75rem]">《{book.title}》</p>
           <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
           {book.ownerName && book.ownerName !== book.title && <p className="mt-7 text-base text-paper-ink">{book.ownerName} 珍藏</p>}
           {meta.length > 0 && <p className="mt-2 text-sm tabular-nums tracking-[0.12em] text-paper-accent">{meta.join(' · ')}</p>}
@@ -279,17 +292,25 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
     follow(audioPages[next].index)
   }
 
-  const toggleLarge = useCallback(() => {
-    setLarge((value) => {
-      const next = !value
-      try {
-        localStorage.setItem('oldtime-large-text', next ? '1' : '0')
-      } catch {
-        /* 隐私模式写入失败时仅本次生效 */
-      }
-      return next
-    })
-  }, [])
+  const showToast = useStore((state) => state.showToast)
+  const setLargeText = useCallback((next: boolean) => {
+    setLarge(next)
+    try {
+      localStorage.setItem('oldtime-large-text', next ? '1' : '0')
+    } catch {
+      /* 隐私模式写入失败时仅本次生效 */
+    }
+    showToast(next ? '已换成大字' : '已换回标准字号')
+  }, [showToast])
+
+  // 大字模式：整页文字一起放大。标题、目录、页码、封面、证书和间距都是 rem 尺寸，
+  // 根字号从 16px 提到 20px，它们就一起长；离开阅读器或关掉大字时还原。
+  useEffect(() => {
+    if (!large) return
+    const root = document.documentElement
+    root.classList.add('reader-large')
+    return () => root.classList.remove('reader-large')
+  }, [large])
 
   // 触屏左右滑动翻页（原生指针事件；纵向滚动与媒体控件不拦截）
   const onSwipeStart = (event: ReactPointerEvent) => {
@@ -378,7 +399,13 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
               <ArrowLeft size={19} /> {shared || book.isDemo ? '旧时光首页' : '我的书架'}
             </button>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1" aria-label="阅读工具">
-              <Button size="sm" variant={large ? 'secondary' : 'ghost'} aria-pressed={large} onClick={toggleLarge} icon={<Type size={18} />} className="px-2.5">大字</Button>
+              {/* 字号做成两格开关而不是一个孤零零的按钮：现在用的是哪一档，一眼看得出来 */}
+              <div role="group" aria-label="字号" className="inline-flex shrink-0 overflow-hidden rounded-control border border-line-strong bg-surface">
+                <button type="button" aria-pressed={!large} onClick={() => setLargeText(false)} className={`min-h-11 px-3 text-[15px] font-medium transition-colors ${large ? 'text-ink-soft hover:text-ink' : 'bg-ink text-canvas'}`}>标准</button>
+                <button type="button" aria-pressed={large} onClick={() => setLargeText(true)} className={`inline-flex min-h-11 items-center gap-1.5 px-3 text-[15px] font-medium transition-colors ${large ? 'bg-ink text-canvas' : 'text-ink-soft hover:text-ink'}`}>
+                  <Type size={17} aria-hidden="true" />大字
+                </button>
+              </div>
               {audioPages.length > 0 && (
                 <Button size="sm" variant={listenAt !== null ? 'secondary' : 'ghost'} onClick={() => (listenAt !== null ? stopListening() : startListening())} icon={<Headphones size={18} />} className="px-2.5">
                   {listenAt !== null ? '停止' : '听整本'}
@@ -437,7 +464,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
 
           <div className="min-w-0 [perspective:1600px]">
             <div key={index} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd} className={`touch-pan-y ${direction === 'open' ? 'rise' : direction === 'next' ? 'page-turn-next' : 'page-turn-prev'}`}>
-              {index === 0 ? <Cover book={book} keptOffline={keptOffline} onStart={() => turn(1)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
+              {index === 0 ? <Cover book={book} keptOffline={keptOffline} onStart={() => turn(1)} large={large} onLarge={() => setLargeText(true)} /> : current ? <Chapter page={current} large={large} /> : <Certificate book={book} />}
             </div>
 
             <nav aria-label="翻页" className="mt-5 flex items-center justify-between gap-2 rounded-card border border-line bg-surface p-2">

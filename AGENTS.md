@@ -81,21 +81,22 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 
 ### Architecture
 
-- **Routing**: React Router 7 `HashRouter`（`main.tsx`）。`#/reader/:bookId` 私人阅读，`#/share/:slug` 分享阅读，`#/help/:draftId` 协作编辑。`ROUTE_PATHS` 在 `src/lib/constants.ts`。
+- **Routing**: React Router 7 `HashRouter`（`main.tsx`）。`#/reader/:bookId` 私人阅读，`#/share/:slug` 分享阅读，`#/help/:draftId` 协作编辑，`#/account` 账号。`ROUTE_PATHS` 在 `src/lib/constants.ts`。
 - **Pages**: `src/components/pages/` — Home, Create, Stories, Generating, Reader, Share, Collaborate。
 - **Story audio**: `src/hooks/useAudioRecorder.ts` + `src/components/story/StoryCard.tsx`；录音上传到 `/api/upload/audio`，存储在 `pages.audio_url`。
 - **State**: 服务端查询用 TanStack Query。Zustand（`src/hooks/useStore.ts`）保存当页草稿、书架快照、activeBookId 和 toast。localStorage 仅作书架断网兜底。
 - **API client**: `src/lib/api.ts`，base path `/api`。
 - **Backend**: `server/index.js` 启动，`server/app.js` 创建 Express app；`routes/` 只做参数/响应，`services/` 放业务，`middleware/` 放 owner/validate。
-- **Database**: `server/db.js` + `server/db/migrations.js`，SQLite 文件 `server/data/oldtime.db`（gitignore），用 `PRAGMA user_version` 做版本化迁移（当前 v4）。
+- **Database**: `server/db.js` + `server/db/migrations.js`，SQLite 文件 `server/data/oldtime.db`（gitignore），用 `PRAGMA user_version` 做版本化迁移（当前 v5）。
 - **Ownership**: `middleware/owner.js` 设置 `oldtime_owner` cookie，或读取 `X-Owner-Id`；书籍按 owner 隔离。
+- **Accounts**: `/api/auth/register|login|logout|me|password|recover`（本地 `server/routes/auth.js` + `services/auth.js`，云端 `sites-function/auth.mjs`）。账号 = 大陆手机号或邮箱，密码 PBKDF2-SHA256，会话令牌只存 SHA-256（30 天，cookie `oldtime_session` 或头 `X-Session-Token`），恢复码 16 位一次性。登录后 owner 是 `u:<账号 id>`，注册/登录时把本机匿名身份下的 books/drafts/assets 归到账号。云端没执行 `sites-backend/migrations/0001_accounts.sql` 时按匿名处理、账号接口返回 503。
 - **Share**: `books.share_token` 为随机 token，`share_slug` 兼容旧链接；分享读取不走 owner。
 - **Drafts**: 草稿默认 7 天过期；状态为 `pending` / `completed` / `expired`，完成或过期后不能继续编辑。
 - **Assets**: 上传登记到 `assets` 表。书主可在回收站恢复软删除书籍（`books.deleted_at`），`npm run maintenance` 到期彻底删除书籍与资产。草稿删除和 `assets:cleanup` 只清理相应的未绑定资产。
 - **Validation**: `middleware/validate.js` 用 Zod 校验 books / drafts / story / 分页，统一返回 400 + `details`；书与草稿都最多 12 页/张。
 - **Logging**: `lib/logger.js` 输出每条一行 JSON（`LOG_LEVEL` 控制级别）。每个响应带 `X-Request-Id`，出错正文带同一个 `requestId`；日志路径里的分享 token、草稿 ID 会打码，不记查询串和 owner 标识。
 - **Backup**: `services/backup.js` 用 `db.backup()` 在线导出并立即校验（`integrity_check` + 行数）；恢复须显式 `--yes`，会先把现库连同 `-wal`/`-shm` 另存到 `server/data/backups/pre-restore-*`。
-- **Limits**: 每 owner 2 GB、全站 20 GB 上传配额（`OWNER_STORAGE_MAX_BYTES` / `STORAGE_MAX_BYTES`），超限 413；上传校验扩展名白名单 + 文件头魔数。`trust proxy` 默认关闭，反代部署才设 `TRUST_PROXY=1`。
+- **Limits**: 每 owner 2 GB、全站 20 GB 上传配额（`OWNER_STORAGE_MAX_BYTES` / `STORAGE_MAX_BYTES`），超限 413；上传校验扩展名白名单 + 文件头魔数。`/api` 300 次/分、上传 60 次/分、`/api/auth` 30 次/15 分。`trust proxy` 默认关闭，反代部署才设 `TRUST_PROXY=1`。
 - **Cloud**: `sites-function/` 是同一套 API 的 Qoder Sites Edge Function 版，数据库 SDK 只有 select/eq/is/gte/order/limit/range/single/insert/update/delete，不要用 `.in/.not/.like/.or/.maybeSingle`；改动后端语义时两边一起改。
 - **OpenAPI**: `GET /api/openapi.json`，契约定义在 `server/openapi.js`。
 - **Share card**: `GET /api/s/:slug`（云端 `GET /functions/v1/app/s/:slug`）按分享 token 出带 OG 标签的静态 HTML，真人打开用 `<meta http-equiv="refresh">` 跳到 `/#/share/<token>`；失效或进了回收站的书返回 404 HTML。两侧的 `pickCardImage` 语义要一致（只取 JPG / PNG；本地缩略图是 WebP，退回原图）。前端地址拼装在 `src/lib/share.ts`，不要手写路径。
@@ -139,7 +140,7 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - 书籍读写必须带 owner 上下文（cookie 或 `X-Owner-Id`），不能返回其他 owner 的私有书籍。
 - 上传媒体必须登记 `assets`；删除书籍为软删除，彻底删除和资产文件清理由 `npm run maintenance` 负责。
 - 图标统一用 `lucide-react`；禁止用 emoji 当图标或装饰，禁止渐变文字、发光 3D 渲染、全屏照片暗色遮罩。
-- 日志里不许出现 owner 标识、分享 token、草稿/照片 ID、查询串——这些都是能直接打开内容的凭据。
+- 日志里不许出现 owner 标识、分享 token、草稿/照片 ID、查询串、会话令牌、恢复码——这些都是能直接打开内容的凭据。
 - `server/data/`、`server/uploads/`、`*.pem`、`.env` 不提交。
 - Express 5 路由参数使用 `{*path}`，不是 `*`。
 

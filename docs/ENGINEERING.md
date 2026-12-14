@@ -50,7 +50,7 @@ D:\My_APP
 - 后端两套实现、同一套 API 语义：本地 Express 5 + better-sqlite3 + Sharp + Multer + Zod；云端 Qoder Sites Edge Function（`sites-function/routes.mjs`）+ 托管 Postgres（`sites-backend/schema.sql`）+ Storage
 - 数据：本地 SQLite（`server/data/oldtime.db`）+ 本地文件（`server/uploads`）+ `assets` 资产表；云端对象在 Storage，库里存对象路径
 - 数据归属：匿名 `oldtime_owner` cookie，或 `X-Owner-Id` 请求头（前端把 owner 存在 localStorage `oldtime-owner-id`，每个请求显式带头）
-- 迁移：`server/db/migrations.js` + `PRAGMA user_version`（当前 v4）
+- 迁移：`server/db/migrations.js` + `PRAGMA user_version`（当前 v5，新增 `accounts`、`sessions`）
 - 测试：vitest 单元 23 项（`src/lib/__tests__`）、Express 26 项（`server/tests/api.test.js`）、云端函数 17 项（`sites-backend/tests/function.test.mjs`）；`npm run test:all` 三套一起跑
 - CI：`.github/workflows/ci.yml`，push/PR 时跑 `npm ci`、`lint`、`test:all`、`build`、`build:sites`、`npm audit --omit=dev --audit-level=high`
 - PWA：`public/manifest.json` + `public/sw.js`（`oldtime-v7`），导航网络优先回退外壳、带哈希产物缓存优先，`/api`、`/functions`、`/uploads` 一律不缓存；断网只兜底文字与草稿，照片和录音仍需联网
@@ -94,19 +94,19 @@ D:\My_APP
 | 分享（按 token 从服务端加载） | 链接是真实路径的卡片页（`/api/s/:slug`，带书名、封面、篇数，微信等爬虫读得到），二维码、支持设备上的系统分享、微信内置浏览器里的右上角引导；公开阅读和书架编辑使用独立路由与缓存，兼容旧 `share_slug` |
 | 书架与成书后编辑 | 搜索书名或姓名；书主可修改书名、从内页选封面、改章节标题和文字；编辑未保存时关闭会先确认 |
 | 协作编辑 | 可直接复制邀请链接，家人能先保存再成册；停笔自动保存、离开页面冲刷、条件写入（家人先改过返回 409，由本人拍板）；7 天有效，支持回访查看完成状态。邀请只携带照片与文字，实时状态和通知仍待实现 |
-| 账号/数据归属 | 匿名 owner cookie / `X-Owner-Id`；书籍按 owner 隔离；旧数据 `owner_id NULL` 兼容 |
+| 账号/数据归属 | 匿名 owner cookie / `X-Owner-Id`；书籍按 owner 隔离；旧数据 `owner_id NULL` 兼容。注册账号后 owner 是 `u:<账号 id>`，会话用 `oldtime_session` cookie 或 `X-Session-Token`；云端未建账号表时按匿名处理 |
 | 媒体资产 | 上传登记 `assets`；绑定与清理都带 owner 条件，仍被 `draft_photos` / `pages` 引用的地址不删；删除书籍为软删除，维护脚本到期清理资产行和文件 |
 | 软删除和恢复 | 书主可从回收站恢复；原分享链接同步恢复，`npm run maintenance` 到期彻底清理 |
 | 草稿过期/状态机 | 7 天过期；`pending` / `completed` / `expired`；完成或过期后不能编辑 |
 | 旧书归属迁移 | 只有 CLI：`npm run db:claim-legacy -- <owner-uuid>`；公开认领接口已下线（两侧 404） |
 | 孤儿资产清理 | `npm run assets:cleanup -- --days=7`；`npm run maintenance` 一并处理；两者都跳过仍在用的地址 |
 | 上传安全与配额 | 扩展名白名单 + 文件头魔数校验；每 owner 2 GB、全站 20 GB（`OWNER_STORAGE_MAX_BYTES` / `STORAGE_MAX_BYTES`），超限 413；云端单个对象上限 10 MiB |
-| 限流与安全头 | 按 IP 限流（`/api` 300 次/分、上传 60 次/分）；`trust proxy` 默认关闭，`TRUST_PROXY=1` 才信任反代；生产启用 CSP，HSTS 仅在 https 下发 |
+| 限流与安全头 | 按 IP 限流（`/api` 300 次/分、上传 60 次/分、`/api/auth` 30 次/15 分）；`trust proxy` 默认关闭，`TRUST_PROXY=1` 才信任反代；生产启用 CSP，HSTS 仅在 https 下发 |
 | 可观测性 | `server/lib/logger.js` 每条一行 JSON（`LOG_LEVEL`）；每个响应带 `X-Request-Id`，出错正文带同一个 `requestId`；日志路径里的分享 token、草稿与照片 ID 打码，不记查询串和 owner 标识 |
 | 数据库备份与恢复 | `npm run db:backup -- --keep=14`（在线导出 + `integrity_check` 与行数校验 + 按份数清理）；`npm run db:restore -- <文件> --yes`（先另存现库再覆盖）。定时调度尚未落地 |
 | 请求校验 | Zod（`server/middleware/validate.js`），统一 400 + `details`；书与草稿都最多 12 页/张 |
 | OpenAPI 契约 | `GET /api/openapi.json`，定义在 `server/openapi.js` |
-| 数据库迁移 | 版本化迁移，`user_version = 4` |
+| 数据库迁移 | 版本化迁移，`user_version = 5` |
 | 云端后端 | Qoder Sites Edge Function 实现同一套接口；数据库 SDK 只有 `select(含 count)/eq/is/gte/order/limit/range/single/insert/update/delete`，没有 `.in/.not/.like/.or/.maybeSingle`，改动语义时两侧一起改 |
 | 测试 | 单元 34 项（vitest）、Express 27 项、云端函数 18 项；`npm run test:all` 一起跑 |
 | CI | GitHub Actions：`npm ci` + lint + `test:all` + `build` + `build:sites` + `npm audit --omit=dev --audit-level=high` |
@@ -217,7 +217,7 @@ D:\My_APP
 已经补上的：
 
 1. **模块边界**：后端 `routes/` 只做参数和响应，`services/` 放业务，`middleware/` 放 owner/validate/security/rate-limit，脚本在 `scripts/`。
-2. **数据库迁移**：版本化迁移到 v4，测试断言 `user_version`。
+2. **数据库迁移**：版本化迁移到 v5，测试断言 `user_version`。
 3. **测试与 CI**：单元、Express、云端函数三套测试；GitHub Actions 跑 lint、`test:all`、两套 build、audit。
 4. **数据归属与分享安全**：owner 隔离 + 随机 `share_token`，公开认领接口已下线。
 5. **媒体资产模型**：`assets` 表 + 软删除 + 引用感知清理 + 每 owner / 全站配额。

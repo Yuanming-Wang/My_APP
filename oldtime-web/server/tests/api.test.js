@@ -49,9 +49,10 @@ after(async () => {
   rmSync(tempDir, { recursive: true, force: true })
 })
 
-async function request(path, { owner, method = 'GET', body, form } = {}) {
+async function request(path, { owner, token, method = 'GET', body, form } = {}) {
   const headers = {}
   if (owner) headers['x-owner-id'] = owner
+  if (token) headers['x-session-token'] = token
 
   let payload
   if (form) {
@@ -99,7 +100,7 @@ test('health and migration version', async () => {
   const result = await request('/api/health')
   assert.equal(result.res.status, 200)
   assert.equal(result.json.status, 'ok')
-  assert.equal(db.pragma('user_version', { simple: true }), 4)
+  assert.equal(db.pragma('user_version', { simple: true }), 5)
 })
 
 test('invalid payloads are rejected with details', async () => {
@@ -600,6 +601,128 @@ test('openapi contract is served', async () => {
   assert.equal(result.json.openapi, '3.1.0')
   assert.ok(result.json.paths['/books'])
   assert.ok(result.json.paths['/drafts/{id}/complete'])
+  assert.ok(result.json.paths['/auth/login'])
+})
+
+// ── 账号（批 4.24）──────────────────────────────────────
+const ACCOUNT = { account: '13800138000', password: 'oldtime2026', displayName: '王源铭' }
+const OTHER_OWNER = randomUUID()
+
+test('账号：注册 → 本机书架归到账号 → 退出 → 登录 → 换手机登录', async () => {
+  const owner = randomUUID()
+  await createBook(owner, { title: '奶奶的旧时光' })
+
+  const registered = await request('/api/auth/register', { method: 'POST', owner, body: ACCOUNT })
+  assert.equal(registered.res.status, 201)
+  const { user, token, recoveryCode, claimed } = registered.json.data
+  assert.equal(user.account, ACCOUNT.account)
+  assert.equal(user.displayName, ACCOUNT.displayName)
+  assert.equal(Object.hasOwn(user, 'password_hash'), false)
+  assert.match(recoveryCode, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/)
+  assert.equal(claimed.books, 1)
+  // 响应里有两个 cookie（匿名身份 + 会话），按逗号拼在一个头里
+  const setCookie = registered.res.headers.get('set-cookie')
+  assert.match(setCookie, /oldtime_session=[A-Za-z0-9_-]+;/)
+  assert.match(setCookie, /HttpOnly/)
+  // 服务端只存令牌的哈希，不存令牌本身
+  assert.notEqual(db.prepare('SELECT token_hash FROM sessions WHERE user_id = ?').get(user.id).token_hash, token)
+
+  // 原来的匿名身份下已经空了
+  const anonymous = await request('/api/books', { owner })
+  assert.equal(anonymous.json.data.length, 0)
+
+  // 带着会话令牌（哪怕换一个匿名身份）看到的是账号的书
+  const mine = await request('/api/books', { owner: OTHER_OWNER, token })
+  assert.equal(mine.json.data.length, 1)
+  assert.equal(mine.json.data[0].title, '奶奶的旧时光')
+
+  const me = await request('/api/auth/me', { token })
+  assert.equal(me.json.data.user.id, user.id)
+  const nobody = await request('/api/auth/me', { owner: OTHER_OWNER })
+  assert.equal(nobody.json.data.user, null)
+
+  // 退出：会话删掉，旧令牌失效
+  const out = await request('/api/auth/logout', { method: 'POST', token })
+  assert.equal(out.res.status, 200)
+  assert.match(out.res.headers.get('set-cookie'), /oldtime_session=;/)
+  assert.equal((await request('/api/auth/me', { token })).json.data.user, null)
+  assert.equal((await request('/api/books', { owner: OTHER_OWNER, token })).json.data.length, 0)
+
+  // 密码错了进不去
+  const wrong = await request('/api/auth/login', { method: 'POST', owner, body: { account: ACCOUNT.account, password: 'wrong-password' } })
+  assert.equal(wrong.res.status, 401)
+
+  const loggedIn = await request('/api/auth/login', { method: 'POST', owner, body: ACCOUNT })
+  assert.equal(loggedIn.res.status, 200)
+  assert.equal(loggedIn.json.data.claimed.books, 0)
+
+  // 换一部手机：那边匿名身份下有一本，登录后并进同一个账号
+  await createBook(OTHER_OWNER, { title: '另一部手机上的书' })
+  const second = await request('/api/auth/login', { method: 'POST', owner: OTHER_OWNER, body: ACCOUNT })
+  assert.equal(second.res.status, 200)
+  assert.equal(second.json.data.claimed.books, 1)
+  const shelf = await request('/api/books', { owner: OTHER_OWNER, token: second.json.data.token })
+  assert.deepEqual(shelf.json.data.map((book) => book.title).sort(), ['奶奶的旧时光', '另一部手机上的书'].sort())
+})
+
+test('账号：规则、重复注册、连续错密码锁定、找回密码、改密码', async () => {
+  const invalidAccount = await request('/api/auth/register', { method: 'POST', body: { account: '12345', password: ACCOUNT.password } })
+  assert.equal(invalidAccount.res.status, 400)
+  const shortPassword = await request('/api/auth/register', { method: 'POST', body: { account: 'mom@example.com', password: '1234567' } })
+  assert.equal(shortPassword.res.status, 400)
+
+  const first = await request('/api/auth/register', { method: 'POST', body: { ...ACCOUNT, account: '  Mom@Example.COM ' } })
+  assert.equal(first.res.status, 201)
+  assert.equal(first.json.data.user.account, 'mom@example.com')
+  const duplicate = await request('/api/auth/register', { method: 'POST', body: { ...ACCOUNT, account: 'mom@example.com' } })
+  assert.equal(duplicate.res.status, 409)
+
+  // 连续 5 次密码错：之后即使密码对也被锁 15 分钟
+  for (let i = 0; i < 5; i += 1) {
+    const failed = await request('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: 'wrong-password' } })
+    assert.equal(failed.res.status, 401)
+  }
+  const locked = await request('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: ACCOUNT.password } })
+  assert.equal(locked.res.status, 429)
+
+  // 找回密码：错的恢复码不行；对的恢复码换一张新的，旧令牌全部失效
+  db.prepare('UPDATE accounts SET locked_until = NULL WHERE account = ?').run('mom@example.com')
+  const badCode = await request('/api/auth/recover', {
+    method: 'POST',
+    body: { account: 'mom@example.com', recoveryCode: 'AAAA-AAAA-AAAA-AAAA', newPassword: 'newpass2026' },
+  })
+  assert.equal(badCode.res.status, 401)
+
+  const oldToken = first.json.data.token
+  const recovered = await request('/api/auth/recover', {
+    method: 'POST',
+    body: { account: 'mom@example.com', recoveryCode: first.json.data.recoveryCode, newPassword: 'newpass2026' },
+  })
+  assert.equal(recovered.res.status, 200)
+  assert.notEqual(recovered.json.data.recoveryCode, first.json.data.recoveryCode)
+  assert.equal((await request('/api/auth/me', { token: oldToken })).json.data.user, null)
+
+  // 旧恢复码不能再用；新密码能登录，旧密码不能
+  const reused = await request('/api/auth/recover', {
+    method: 'POST',
+    body: { account: 'mom@example.com', recoveryCode: first.json.data.recoveryCode, newPassword: 'thirdpass2026' },
+  })
+  assert.equal(reused.res.status, 401)
+  const withNew = await request('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: 'newpass2026' } })
+  assert.equal(withNew.res.status, 200)
+  const withOld = await request('/api/auth/login', { method: 'POST', body: { ...ACCOUNT, account: 'mom@example.com' } })
+  assert.equal(withOld.res.status, 401)
+
+  // 改密码：当前密码错不行；对的换新令牌，旧令牌失效
+  const token = withNew.json.data.token
+  const wrongCurrent = await request('/api/auth/password', { method: 'POST', token, body: { currentPassword: 'nope-nope', newPassword: 'thirdpass2026' } })
+  assert.equal(wrongCurrent.res.status, 401)
+  const changed = await request('/api/auth/password', { method: 'POST', token, body: { currentPassword: 'newpass2026', newPassword: 'thirdpass2026' } })
+  assert.equal(changed.res.status, 200)
+  assert.equal((await request('/api/auth/me', { token })).json.data.user, null)
+  assert.notEqual((await request('/api/auth/me', { token: changed.json.data.token })).json.data.user, null)
+  const anonymousChange = await request('/api/auth/password', { method: 'POST', body: { currentPassword: 'x', newPassword: 'thirdpass2026' } })
+  assert.equal(anonymousChange.res.status, 401)
 })
 
 test('draft completes into a book and keeps attached assets', async () => {

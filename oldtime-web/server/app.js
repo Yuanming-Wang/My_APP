@@ -8,6 +8,7 @@ import { existsSync } from 'fs'
 import booksRouter from './routes/books.js'
 import uploadRouter from './routes/upload.js'
 import draftsRouter from './routes/drafts.js'
+import authRouter from './routes/auth.js'
 import db from './db.js'
 import { renderShareCard } from './services/share-card.js'
 import { ownerContext } from './middleware/owner.js'
@@ -37,7 +38,7 @@ export function createApp() {
   app.use(cors({
     origin: isProd ? corsOrigins : true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Owner-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Owner-Id', 'X-Session-Token'],
     exposedHeaders: ['X-Request-Id', 'X-Total-Count', 'X-Page-Count'],
     maxAge: 86400,
     credentials: true,
@@ -88,6 +89,8 @@ export function createApp() {
   app.use('/api/upload', rateLimit({ max: 60, message: '上传过于频繁，请稍后再试。' }))
   app.use('/api', ownerContext)
 
+  // 账号接口单独限流：登录、注册、找回都要跑一遍 60 万次哈希，不能让人拿它当算力用
+  app.use('/api/auth', rateLimit({ windowMs: 15 * 60_000, max: 30, message: '尝试次数太多，请 15 分钟后再试。' }), authRouter)
   app.use('/api/books', booksRouter)
   app.use('/api/upload', uploadRouter)
   app.use('/api/drafts', draftsRouter)
@@ -116,6 +119,12 @@ export function createApp() {
       name: 'OldTime API',
       version: '4.0.0',
       endpoints: {
+        'POST /api/auth/register': '注册账号，本机匿名书架归到账号，返回一次性恢复码',
+        'POST /api/auth/login': '登录，本机匿名书架归到账号',
+        'POST /api/auth/logout': '退出登录',
+        'GET /api/auth/me': '当前登录的账号（未登录为 null）',
+        'POST /api/auth/password': '修改密码（需登录）',
+        'POST /api/auth/recover': '用恢复码重设密码，返回新的恢复码',
         'GET /api/books': '获取当前 owner 的书籍列表 (?page=1&limit=20)',
         'GET /api/books/trash': '获取当前 owner 的回收站书籍列表',
         'GET /api/books/:id': '获取当前 owner 的单本书籍',
