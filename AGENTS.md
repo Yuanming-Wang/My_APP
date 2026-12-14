@@ -200,7 +200,8 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 接手「旧时光 OldTime」，把它做成商业级产品：仓库 D:\My_APP，分支 codex/oldtime-redesign（已推送）。
 先读 AGENTS.md、docs/WEB_STRATEGY.md 第 0 节、docs/OPTIMIZATION_LOG.md、docs/ENGINEERING.md，
 再跑 cd oldtime-web && npm run lint && npm run test:all && npm run build 确认基线全绿（单元 23 + Express 26 + 云端 17）。
-回复里先写：当前优化到哪一步（引用优化日志最后一批）、这一批打算做什么；并把上面三条命令的实际结果贴出来——没跑就贴不出来，不要跳过。
+开工前先在 docs/OPTIMIZATION_LOG.md 末尾写明：接到哪一批（引用最后一批）、这批打算做什么，以及上面三条命令的实际结果——没跑就写不出来，不要跳过；
+写完提交并推送。不用把细节回复给我，下一个 agent 只从仓库里读。
 目标：打开站点第一眼就要像成熟的商业软件——排版、动效、质感、加载和细节反馈都到位，并且要加新功能（不再只做加固）。
 产品策划也归你：定位、功能取舍、视觉调性、要不要改名（「旧时光 OldTime」不够好就可以换）都由你判断；
 改名要给出候选名和影响面（分享链接、存储键、包名、站点名），确认不破坏线上数据和旧链接再改，并写进优化日志。
