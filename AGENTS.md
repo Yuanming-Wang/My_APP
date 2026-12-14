@@ -231,6 +231,8 @@ agent-desktop restore --window-id <id> --headed  # 恢复后 bounds 变成正常
 
 **5. 发送后 Bot 常常只回一句确认、不动手。** 这时再补一条「不用等我确认，现在就直接执行发布」。实测补这一条后它才真正开始发布。
 
+  2026-12-14 第三次发布：指令里已经写了「不用等我确认」，Bot 还是只回一句「收到，这就让它把 main 当前提交发布到 oldtime-memoir……」，约 2 分钟后线上入口哈希就变了。**它只回一句不等于没发布**，先看线上哈希，别急着追发第二条白耗额度。
+
 **6. 确认发布成功不要只看 Bot 的回复，直接比对线上产物：**
 
 ```bash
@@ -245,6 +247,16 @@ ls oldtime-web/dist-sites/assets/ | grep -E '^index-'
 **8. 发布期间不要动仓库。** Bot 会读工作区，同时改代码会让它停下来报告卡点。
 
 **9. 指挥发布时把「不用等我确认，现在就直接执行」写进指令。** 只说「发布」的话，Bot 会先回一句确认再等你说继续，白白多一轮往返。
+
+### 用 omni_device_use（gcu）指挥 Bot（2026-12-14 第三次发布实测）
+
+当前环境给的是 `omni_device_use`（`gcu`）时，上面 1–4 条的 `agent-desktop` CLI 用法不适用，按下面做：
+
+1. PIP 里 Qoder CN 常常显示「未运行」、`listWindows` 为空、`getApp` 20 秒超时——这是隔离桌面看不到用户桌面，不是没装。不要反复 `getApp`，先 `await gcu.switchDesktop('main')`。第一次可能 `TASK_TIMEOUT`：让用户在桌面授权提示里点「允许」并确认 Qoder CN 已打开，再调用一次。
+2. 切过去后重新发现：`gcu.listApps()` 找 `com.qodercn.app`（`isRunning: true`）→ `gcu.listWindows('com.qodercn.app')` 拿窗口 id → `app = await gcu.getApp('com.qodercn.app', {windowId: id})`。
+3. 先 `app.getState({screenshot: true})` 确认：顶部会话名是「Bot」、底部输入框写着「有什么想发给 Bot?」。再 `app.click(输入框的 AX index)` → `app.paste(整段指令)` → 确认「发送消息」不再 disabled → `app.click(发送消息)`。粘贴就会触发 onChange，不用再敲空格。
+4. 屏幕共享可能随时被暂停（`CU_PAUSED: Wait for explicit user resume`），暂停期间所有 gcu 调用都失败；不要绕过它，等用户恢复。
+5. 发送后不要盯着会话等回话：后台轮询线上入口哈希，和本地 `dist-sites/assets/index-*.js` 一致就是成功。
 
 ### 验证线上时的两个已知假象（别当成缺陷）
 

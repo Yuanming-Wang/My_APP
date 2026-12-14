@@ -1135,3 +1135,25 @@
 没验证的部分：线上 Qoder 站点的媒体地址会 302 到跨域签名地址，SW 存的是不透明响应——逻辑上能存能取（先手动跳转探测区分 302 和 404，再用 `no-cors` 取），但没有在真实站点上断网验证过；录音离线播放（带 Range 的请求）没有实测；iOS Safari 不支持安装入口。
 
 还剩什么：功能补齐里还差协作的实时状态与通知、留言；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.17–4.20 四批攒在一起，尚未发版。
+
+### 发版记录：批 4.17–4.20 合成一大版上线（2026-12-14 18:57）
+
+发布内容：批 4.17（深色调浅）、4.18（事件字段 + 动效）、4.19（内页视觉统一）、4.20（离线可用），提交链 `f8dbd1e` → `1352a74` → `4b9719c` → `1602f5d`，发的是 `1602f5d`。
+
+怎么发的：工作区干净、HEAD 就是 `1602f5d`；重新 `npm run build:sites` 拿到入口 `assets/index-C33C72ww.js`（预算六项全 ✓）。18:55 把 `AGENTS.md` 里的最小指令发进 Qoder CN 的「Bot」会话（一条，不追问），同时后台挂 `.workbuddy/tmp/poll-live.ps1 -Expect index-C33C72ww.js`。Bot 只回了一句「收到，这就让它把 main 当前提交发布到 oldtime-memoir，发完核对线上入口再给你站点地址和 action id。」，18:57 线上入口从 `index-C8v95UFH.js` 变成 `index-C33C72ww.js`。
+
+怎么确认成功（不看 action id）：
+
+- 线上 `index.html` 引用 `assets/index-C33C72ww.js` + `assets/index-CtMVWgpG.css`。
+- 把线上 `assets/` 下 30 个 JS/CSS 逐个下载，和本地 `dist-sites/assets/` 逐字节比对（SHA-256）：30/30 一致；字体文件 200 且一致。
+- `sw.js` 是 `oldtime-v8` + `oldtime-media-v1`；`/manifest.json`、`/sw-register.js` 200。
+- 线上 `/api/openapi.json` 返回 404 是正常的——这个接口只有 Express 版有，云端函数版没实现。
+
+这次踩到的坑（写给下一个 agent）：
+
+1. 本环境的桌面操控是 `omni_device_use`（gcu），不是 `agent-desktop` CLI，上面 1–4 条不适用。PIP 里 Qoder CN 显示未运行、`listWindows` 为空、`getApp` 20 秒超时——不要反复重试，先 `switchDesktop('main')`。这一步第一次会超时，要等用户在桌面授权提示里点允许、确认 Qoder CN 已打开后再调用一次；切过去后 `listApps` → `com.qodercn.app` → `listWindows` 拿窗口 id → `getApp(id, {windowId})`。
+2. 输入框用 `click` + `paste(整段指令)`，「发送消息」就从 disabled 变成可点，不需要 `set-value` 再敲空格。
+3. 屏幕共享会被暂停（`CU_PAUSED: Wait for explicit user resume`），暂停期间所有 gcu 调用都失败。发布已经用哈希确认成功，就不要再为了读 Bot 的回话去等恢复。
+4. Bot 在自己的会话目录用 `git archive HEAD` 建干净副本构建，不碰 `D:\My_APP`；发版期间仍然不要改仓库。
+
+还剩什么：功能补齐里还差协作的实时状态与通知、留言、按住说话的手势、3 套主题、BGM；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上断网验证过。
