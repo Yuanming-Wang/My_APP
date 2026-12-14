@@ -1,9 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, Trash2 } from 'lucide-react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { AudioRecording, DraftMedia } from '../../types'
 import { MAX_AUDIO_SECONDS, useAudioRecorder } from '../../hooks/useAudioRecorder'
 import { MAX_STORY_LENGTH } from '../../lib/constants'
 import { Button } from '../ui/Button'
+
+// 按得比这久才算「按住说话」，松手就结束；更短的是轻点，变成「点一下开始、再点一下结束」
+const HOLD_MIN_MS = 600
 
 interface StoryCardProps {
   media: DraftMedia
@@ -19,11 +23,54 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
   const storyId = `story-${media.id}`
   const isVideo = media.type === 'video'
   const audioUrl = media.audioUrl
+  const pressAt = useRef(0)
+  const [pressed, setPressed] = useState(false)
 
   useEffect(() => {
     onBusyChange(recording || requesting)
     return () => onBusyChange(false)
   }, [onBusyChange, recording, requesting])
+
+  // 松手在 window 上听，不绑在按钮上：等麦克风权限时按钮是忙碌态，手指已经离开页面了也要收得到
+  useEffect(() => {
+    if (!pressed) return
+    const release = () => {
+      const at = pressAt.current
+      pressAt.current = 0
+      setPressed(false)
+      if (at && Date.now() - at >= HOLD_MIN_MS && recording) stop()
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('blur', release)
+    }
+  }, [pressed, recording, stop])
+
+  const beginPress = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (generating || (event.pointerType === 'mouse' && event.button !== 0)) return
+    if (recording) {
+      // 已经在录：这一下就是「结束并保存」
+      pressAt.current = 0
+      setPressed(false)
+      stop()
+      return
+    }
+    pressAt.current = Date.now()
+    setPressed(true)
+    void start()
+  }
+
+  // 键盘（Enter / 空格）和没有指针事件的老浏览器：点一下开始、再点一下结束
+  const toggle = (event: { detail: number }) => {
+    if (event.detail === 0 || typeof window === 'undefined' || !window.PointerEvent) {
+      if (recording) stop()
+      else void start()
+    }
+  }
 
   return (
     <article className="rise overflow-hidden rounded-module border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]" aria-labelledby={`${storyId}-heading`}>
@@ -76,14 +123,18 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <Button
                 type="button"
-                size="md"
+                size="lg"
                 variant={recording ? 'danger' : 'secondary'}
-                loading={requesting}
                 disabled={generating}
-                onClick={recording ? stop : () => void start()}
+                aria-busy={requesting}
+                aria-pressed={recording}
+                onPointerDown={beginPress}
+                onClick={toggle}
+                onContextMenu={(event) => event.preventDefault()}
+                className="touch-none"
                 icon={recording ? <Square size={17} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
               >
-                {recording ? '结束并保存录音' : requesting ? '等待麦克风权限' : '开始录音'}
+                {recording ? (pressed ? '松手结束' : '点一下结束并保存') : requesting ? '等待麦克风权限' : '按住说话'}
               </Button>
               {recording && level !== null && (
                 <div aria-hidden="true" className="min-w-[120px] flex-1">
@@ -101,6 +152,9 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
             <p className={`mt-2.5 text-sm leading-relaxed ${quiet ? 'font-medium text-ink' : 'text-ink-soft'}`}>
               {quiet ? '还没有听到声音，请确认手机麦克风没有被挡住。' : '对着手机说话，这条会跟着您的声音变化。'}
             </p>
+          )}
+          {!recording && !audioUrl && (
+            <p className="mt-3 text-sm leading-relaxed text-ink-soft">按住按钮说话，说完松手。点一下也能开始，再点一下结束。</p>
           )}
           {error && <p role="alert" className="mt-3 text-base text-danger">{error}</p>}
         </div>
