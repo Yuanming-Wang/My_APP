@@ -110,9 +110,7 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
   const changed = draft.photos.map((photo) => ({ ...photo, story: edits[photo.id] ?? photo.story ?? '' }))
   const written = changed.filter((photo) => photo.story.trim()).length
   // 两类冲突都要用户拍板：本机暂存里对不上的旧字（conflicts）+ 刚被家人抢先改过的（blocked）
-  const staleCount = Object.keys(conflicts).length
-  const blockedCount = Object.keys(blocked).length
-  const conflictCount = staleCount + blockedCount
+  const conflictCount = Object.keys(conflicts).length + Object.keys(blocked).length
 
   useEffect(() => {
     if (!dirty) return
@@ -295,40 +293,59 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
     setError('')
   }
 
-  // 用户明确选择「用我写的这版」：由本人拍板覆盖服务端上的文字，不悄悄发生
-  const keepMine = async () => {
-    const stale = Object.keys(conflicts).filter((id) => !(id in edits))
-    for (const id of stale) bases.current[id] = serverStory(id)
+  // 用户明确选择「用我写的这版」：由本人拍板覆盖服务端上的文字，不悄悄发生。
+  // 按张处理：冲突就显示在那张照片的卡片里，拍板也只影响那一张。
+  const keepMine = async (photoId: string) => {
     const next = { ...edits }
-    for (const id of stale) next[id] = conflicts[id].text
-    if (stale.length > 0) setEdits(next)
-    setConflicts({})
-    // 被拒的那几条文字已经在输入框里：不带基准再存一次，由用户拍板覆盖
-    const forced = Object.keys(blocked).filter((id) => id in next)
-    if (forced.length === 0) return
-    const snapshot: Record<string, string> = {}
-    for (const id of forced) snapshot[id] = next[id]
-    setBlocked({})
-    await savePhotos(snapshot, { force: true })
+    // 本机暂存里对不上的那一条不在输入框里：先把它放回输入框再存
+    if (photoId in conflicts && !(photoId in edits)) {
+      bases.current[photoId] = serverStory(photoId)
+      next[photoId] = conflicts[photoId].text
+      setEdits(next)
+    }
+    setConflicts((items) => {
+      if (!(photoId in items)) return items
+      const rest = { ...items }
+      delete rest[photoId]
+      return rest
+    })
+    // 被拒的那条文字已经在输入框里：不带基准再存一次，由用户拍板覆盖
+    if (!(photoId in blocked) || !(photoId in next)) return
+    setBlocked((items) => {
+      const rest = { ...items }
+      delete rest[photoId]
+      return rest
+    })
+    await savePhotos({ [photoId]: next[photoId] }, { force: true })
   }
 
   // 用户明确选择「改用家人写的」：放弃本机这版，输入框换成家人写的字
-  const takeTheirs = () => {
-    const ids = Object.keys(blocked)
-    if (ids.length > 0) {
+  const takeTheirs = (photoId: string) => {
+    if (photoId in blocked) {
+      const theirs = blocked[photoId]
       queryClient.setQueryData<Draft>(['draft', draft.id], (current) =>
-        current ? { ...current, photos: current.photos.map((photo) => (photo.id in blocked ? { ...photo, story: blocked[photo.id] } : photo)) } : current,
+        current ? { ...current, photos: current.photos.map((photo) => (photo.id === photoId ? { ...photo, story: theirs } : photo)) } : current,
       )
       setEdits((items) => {
+        if (!(photoId in items)) return items
         const rest = { ...items }
-        for (const id of ids) delete rest[id]
+        delete rest[photoId]
         return rest
       })
-      for (const id of ids) delete bases.current[id]
-      setBlocked({})
+      delete bases.current[photoId]
+      setBlocked((items) => {
+        const rest = { ...items }
+        delete rest[photoId]
+        return rest
+      })
     }
-    // 本机暂存里对不上的那几条也一并放弃（输入框里本来就是家人写的字）
-    setConflicts({})
+    // 本机暂存里对不上的那一条也一并放弃（输入框里本来就是家人写的字）
+    setConflicts((items) => {
+      if (!(photoId in items)) return items
+      const rest = { ...items }
+      delete rest[photoId]
+      return rest
+    })
   }
 
   return (
@@ -336,21 +353,42 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
       <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">帮 {draft.owner_name} 写故事</h1>
       <p className="mt-2 text-lg text-ink-soft sm:mt-3">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
       <ol className="mt-6 space-y-4 sm:mt-7">
-        {changed.map((photo, index) => (
-          <li className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr]" key={photo.id}>
-            <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[16/10] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" decoding="async" />
-            <div className="p-5 sm:p-6">
-              <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-moss">第 {index + 1} 张照片</label>
-              <textarea id={`story-${photo.id}`} value={photo.story} maxLength={MAX_STORY_LENGTH} onChange={(event) => startEdit(photo.id, event.target.value)} disabled={completing} className="input mt-3 min-h-32" placeholder="照片里是谁？那天发生了什么？" />
-              <p className="mt-1 text-right text-base text-ink-soft">{photo.story.length} / {MAX_STORY_LENGTH}</p>
-            </div>
-          </li>
-        ))}
+        {changed.map((photo, index) => {
+          const isBlocked = photo.id in blocked
+          const isStale = photo.id in conflicts
+          const hasConflict = isBlocked || isStale
+          return (
+            <li
+              className={`grid overflow-hidden rounded-2xl border bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr] ${hasConflict ? 'border-signal' : 'border-line'}`}
+              key={photo.id}
+            >
+              <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[16/10] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" decoding="async" />
+              <div className="p-5 sm:p-6">
+                <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-moss">第 {index + 1} 张照片</label>
+                <textarea id={`story-${photo.id}`} value={photo.story} maxLength={MAX_STORY_LENGTH} onChange={(event) => startEdit(photo.id, event.target.value)} disabled={completing} className="input mt-3 min-h-32" placeholder="照片里是谁？那天发生了什么？" />
+                <p className="mt-1 text-right text-base text-ink-soft">{photo.story.length} / {MAX_STORY_LENGTH}</p>
+                {/* 冲突就摆在这张照片旁边：老人不用去猜「哪一张」和「去哪选」 */}
+                {hasConflict && (
+                  <div className="mt-3 rounded-control border border-line bg-soft/60 p-4">
+                    <p role="status" className="text-base leading-relaxed text-ink-soft">
+                      第 {index + 1} 张照片的文字和家人改的不一样，可能是家人在别处改过。为了不覆盖家人写的字，没有自动保存。
+                      {isBlocked ? '您写的字还留在输入框里。' : '这台设备上还留着上次没存完的字。'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      <Button variant="secondary" size="md" disabled={completing} onClick={() => void keepMine(photo.id)}>用我写的这版</Button>
+                      <Button variant="ghost" size="md" disabled={completing} onClick={() => takeTheirs(photo.id)}>改用家人写的</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </li>
+          )
+        })}
       </ol>
       {/* 照片多的时候（最多 12 张）不用滚到底才能保存和成书：手机上这一条始终贴在屏幕底部 */}
       <div className="sticky bottom-0 z-30 -mx-5 mt-5 flex flex-wrap items-center justify-between gap-3 border border-line bg-surface/95 px-5 py-4 shadow-[0_-12px_28px_-20px_rgba(43,36,27,0.5)] backdrop-blur-md sm:static sm:mx-0 sm:rounded-xl sm:p-5 sm:shadow-card">
         <p className="text-ink-soft" role="status">
-          已写 {written} / {draft.photos.length} 张 · {saving ? '正在保存…' : error ? '有文字还没保存' : conflictCount > 0 ? '有照片需要您选择用哪一版' : dirty ? '停笔后会自动保存' : '已保存'}
+          已写 {written} / {draft.photos.length} 张 · {saving ? '正在保存…' : error ? '有文字还没保存' : conflictCount > 0 ? `有 ${conflictCount} 张需要您选择用哪一版` : dirty ? '停笔后会自动保存' : '已保存'}
         </p>
         <div className="flex flex-wrap gap-3">
           <Button variant="secondary" size="lg" disabled={!dirty || completing || conflictCount > 0} loading={saving && !completing} onClick={() => void savePhotos(edits)}>先保存</Button>
@@ -358,19 +396,6 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
         </div>
         {restored > 0 && !error && conflictCount === 0 && (
           <p role="status" className="basis-full text-base text-moss">已找回上次没存完的文字（共 {restored} 张），会自动保存。</p>
-        )}
-        {conflictCount > 0 && (
-          <div className="basis-full rounded-control border border-line bg-soft/60 p-4">
-            <p role="status" className="text-base leading-relaxed text-ink-soft">
-              有 {conflictCount} 张照片的文字和家人改的不一样，可能是家人在别处改过。为了不覆盖家人写的字，没有自动保存。
-              {blockedCount > 0 && '您写的字还留在输入框里。'}
-              {staleCount > 0 && '这台设备上还留着上次没存完的字。'}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <Button variant="secondary" size="md" disabled={completing} onClick={() => void keepMine()}>用我写的这版</Button>
-              <Button variant="ghost" size="md" disabled={completing} onClick={takeTheirs}>改用家人写的</Button>
-            </div>
-          </div>
         )}
         {error && <p role="alert" className="basis-full text-danger">{error}</p>}
       </div>
@@ -441,7 +466,22 @@ function FinishedBook({ draft, book }: { draft: Draft; book?: FinishedBook | nul
 export function CollaboratePage() {
   const { draftId = '' } = useParams()
   const queryClient = useQueryClient()
-  const draft = useQuery<Draft>({ queryKey: ['draft', draftId], queryFn: async () => (await draftsApi.get(draftId)).data, retry: false })
+  const draft = useQuery<Draft>({
+    queryKey: ['draft', draftId],
+    queryFn: async () => {
+      try {
+        return (await draftsApi.get(draftId)).data
+      } catch (err) {
+        // 过期链接服务端一律回 410：当成一种状态显示，而不是通用错误——
+        // 通用错误态带一个「重新尝试」按钮，可链接过期后再点多少次都不会成功。
+        if (err instanceof RequestError && err.status === 410) {
+          return { id: draftId, owner_name: '', status: 'expired', photos: [] } as Draft
+        }
+        throw err
+      }
+    },
+    retry: false,
+  })
   // 只在刚成书的那一刻有值；刷新后没有也不影响，FinishedBook 会用草稿里的照片兜底
   const finishedBook = draft.data?.status === 'completed' ? queryClient.getQueryData<FinishedBook>(['finished-book', draftId]) : undefined
 
