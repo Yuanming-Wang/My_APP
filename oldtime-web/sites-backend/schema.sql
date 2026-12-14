@@ -73,8 +73,30 @@ CREATE TABLE app.assets (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 账号体系（批 4.24）。已建好的库用 migrations/0001_accounts.sql 补这两张表。
+CREATE TABLE app.accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account text NOT NULL UNIQUE,
+  display_name text NOT NULL DEFAULT '',
+  password_hash text NOT NULL,
+  recovery_hash text NOT NULL DEFAULT '',
+  failed_attempts integer NOT NULL DEFAULT 0,
+  locked_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE app.sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES app.accounts (id),
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE INDEX books_owner_created_idx ON app.books (owner_id, created_at);
 CREATE INDEX books_share_slug_idx ON app.books (share_slug);
 CREATE INDEX pages_book_idx ON app.pages (book_id, page_index);
 CREATE INDEX assets_owner_idx ON app.assets (owner_id);
 CREATE INDEX assets_book_idx ON app.assets (book_id);
+CREATE INDEX sessions_user_idx ON app.sessions (user_id);

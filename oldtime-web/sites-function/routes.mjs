@@ -5,6 +5,23 @@
  * 这里不消费客户端传来的对象路径、owner 之外的身份或数据库凭据。
  */
 
+import {
+  MIN_PASSWORD,
+  MAX_PASSWORD,
+  SESSION_TTL_SECONDS,
+  checkPassword,
+  clearSessionCookie,
+  hashPassword,
+  newRecoveryCode,
+  newSessionToken,
+  normalizeAccount,
+  normalizeRecoveryCode,
+  readSessionToken,
+  sessionCookie,
+  sha256Hex,
+  verifyPassword,
+} from './auth.mjs'
+
 const MEDIA_BASE = '/functions/v1/app/api/media'
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const MAX_BODY_BYTES = 64 * 1024
@@ -67,7 +84,7 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   })
 }
 
-const ok = (data, status = 200) => jsonResponse({ success: true, data }, status)
+const ok = (data, status = 200, extraHeaders = {}) => jsonResponse({ success: true, data }, status, extraHeaders)
 
 // ── 分享卡片页 ───────────────────────────────────────────
 // 微信、短信、邮件里的链接卡片是爬虫抓的：它不跑 JS，也拿不到 #/share/xxx 这种哈希路由。
@@ -228,7 +245,7 @@ export function application({ db, storage, BackendError }) {
     }
   }
 
-  function ownerOf(request) {
+  function anonymousOwner(request) {
     const header = (request.headers.get('x-owner-id') || '').trim()
     if (UUID_RE.test(header)) return header
     const cookie = request.headers.get('cookie') || ''
@@ -237,8 +254,26 @@ export function application({ db, storage, BackendError }) {
     return UUID_RE.test(value) ? value : ''
   }
 
-  function requireOwner(request) {
-    const owner = ownerOf(request)
+  // 登录用户的身份来自服务端会话。查不到（没登录、会话过期、账号表还没建）一律按匿名处理，
+  // 这样账号功能上线前后，现有的匿名书架都不受影响。
+  async function sessionUser(request) {
+    const token = readSessionToken(request)
+    if (!token) return null
+    try {
+      const sessions = await db.from('sessions').select('user_id,expires_at').eq('token_hash', await sha256Hex(token)).limit(1)
+      const session = sessions.error ? null : sessions.data?.[0]
+      if (!session || !(Date.parse(session.expires_at) > Date.now())) return null
+      const users = await db.from('accounts').select('*').eq('id', session.user_id).limit(1)
+      return users.error ? null : users.data?.[0] ?? null
+    } catch {
+      return null
+    }
+  }
+
+  async function requireOwner(request) {
+    const user = await sessionUser(request)
+    if (user) return `u:${user.id}`
+    const owner = anonymousOwner(request)
     if (!owner) throw new ApiError(400, '缺少身份标识，请刷新页面后重试。')
     return owner
   }
@@ -926,6 +961,215 @@ export function application({ db, storage, BackendError }) {
     )
   }
 
+  // ── 账号 ───────────────────────────────────────────────
+  // 只新增 accounts / sessions 两张表。表还没建时这里一律 503，其余接口照旧按匿名身份工作。
+  const AUTH_UNAVAILABLE = '账号服务暂时不可用，请稍后再试。'
+  const MAX_FAILED_ATTEMPTS = 5
+  const LOCK_MS = 15 * 60 * 1000
+  let dummyHash = null
+
+  function isSecure(request) {
+    const proto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim()
+    return proto === 'https' || new URL(request.url).protocol === 'https:'
+  }
+
+  function publicUser(user) {
+    return {
+      id: user.id,
+      account: user.account,
+      displayName: user.display_name || '',
+      createdAt: user.created_at,
+    }
+  }
+
+  async function findAccount(account) {
+    const result = await db.from('accounts').select('*').eq('account', account).limit(1)
+    if (result.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+    return result.data?.[0] ?? null
+  }
+
+  async function createSession(userId) {
+    const token = newSessionToken()
+    const inserted = await db.from('sessions').insert({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      token_hash: await sha256Hex(token),
+      expires_at: new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString(),
+    })
+    if (inserted.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+    return token
+  }
+
+  // 改密码、找回密码之后：其它设备上的登录全部作废
+  async function dropSessions(userId) {
+    await db.from('sessions').delete().eq('user_id', userId)
+  }
+
+  // 登录失败要计数；连续错够次数就锁 15 分钟（云端没有按 IP 的限流，只能按账号锁）
+  async function recordFailure(user) {
+    const attempts = (Number(user.failed_attempts) || 0) + 1
+    const patch = { failed_attempts: attempts, updated_at: new Date().toISOString() }
+    if (attempts >= MAX_FAILED_ATTEMPTS) {
+      patch.failed_attempts = 0
+      patch.locked_until = new Date(Date.now() + LOCK_MS).toISOString()
+    }
+    await db.from('accounts').update(patch).eq('id', user.id)
+  }
+
+  function assertNotLocked(user) {
+    if (user.locked_until && Date.parse(user.locked_until) > Date.now()) {
+      throw new ApiError(429, '密码试错次数太多，请 15 分钟后再试。')
+    }
+  }
+
+  // 本机匿名身份下的书、草稿、照片录音，在注册或登录的那一刻归到这个账号
+  async function claimAnonymous(anonymous, userId) {
+    const claimed = { books: 0, drafts: 0, assets: 0 }
+    if (!anonymous) return claimed
+    const target = `u:${userId}`
+    for (const [table, key] of [['books', 'books'], ['drafts', 'drafts'], ['assets', 'assets']]) {
+      const found = await db.from(table).select('id').eq('owner_id', anonymous)
+      if (found.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+      const count = (found.data ?? []).length
+      claimed[key] = count
+      if (count === 0) continue
+      const updated = await db.from(table).update({ owner_id: target }).eq('owner_id', anonymous)
+      if (updated.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+    }
+    return claimed
+  }
+
+  async function register(request, body) {
+    const account = normalizeAccount(body?.account)
+    const password = checkPassword(body?.password)
+    if (!account) throw new ApiError(400, '请填写手机号或邮箱。')
+    if (!password) throw new ApiError(400, `密码需要 ${MIN_PASSWORD} 到 ${MAX_PASSWORD} 位。`)
+    if (await findAccount(account)) throw new ApiError(409, '这个账号已经注册过了，请直接登录。')
+
+    const recoveryCode = newRecoveryCode()
+    const inserted = await db
+      .from('accounts')
+      .insert({
+        id: crypto.randomUUID(),
+        account,
+        display_name: text(body?.displayName, 20),
+        password_hash: await hashPassword(password),
+        recovery_hash: await sha256Hex(normalizeRecoveryCode(recoveryCode)),
+        failed_attempts: 0,
+      })
+      .select('*')
+    if (inserted.error) {
+      if (inserted.error.code === '23505') throw new ApiError(409, '这个账号已经注册过了，请直接登录。')
+      throw new ApiError(503, AUTH_UNAVAILABLE)
+    }
+    const user = inserted.data?.[0]
+    if (!user) throw new ApiError(503, AUTH_UNAVAILABLE)
+
+    const claimed = await claimAnonymous(anonymousOwner(request), user.id)
+    const token = await createSession(user.id)
+    return ok({ user: publicUser(user), token, recoveryCode, claimed }, 201, {
+      'set-cookie': sessionCookie(token, isSecure(request)),
+    })
+  }
+
+  async function login(request, body) {
+    const account = normalizeAccount(body?.account)
+    const password = typeof body?.password === 'string' ? body.password : ''
+    if (!account || !password) throw new ApiError(400, '请填写账号和密码。')
+
+    const user = await findAccount(account)
+    if (!user) {
+      // 账号不存在也走一遍哈希：不能用响应时间探测某个账号是否注册过
+      dummyHash ??= hashPassword('这个密码不对应任何账号')
+      await verifyPassword(password, await dummyHash)
+      throw new ApiError(401, '账号或密码不正确。')
+    }
+    assertNotLocked(user)
+    if (!(await verifyPassword(password, user.password_hash))) {
+      await recordFailure(user)
+      throw new ApiError(401, '账号或密码不正确。')
+    }
+
+    const token = await createSession(user.id)
+    const claimed = await claimAnonymous(anonymousOwner(request), user.id)
+    return ok({ user: publicUser(user), token, claimed }, 200, {
+      'set-cookie': sessionCookie(token, isSecure(request)),
+    })
+  }
+
+  async function logout(request) {
+    const token = readSessionToken(request)
+    if (token) await db.from('sessions').delete().eq('token_hash', await sha256Hex(token))
+    return ok({ ok: true }, 200, { 'set-cookie': clearSessionCookie(isSecure(request)) })
+  }
+
+  async function me(request) {
+    const user = await sessionUser(request)
+    return ok({ user: user ? publicUser(user) : null })
+  }
+
+  async function changePassword(request, body) {
+    const user = await sessionUser(request)
+    if (!user) throw new ApiError(401, '请先登录。')
+    const current = typeof body?.currentPassword === 'string' ? body.currentPassword : ''
+    const next = checkPassword(body?.newPassword)
+    if (!next) throw new ApiError(400, `新密码需要 ${MIN_PASSWORD} 到 ${MAX_PASSWORD} 位。`)
+    assertNotLocked(user)
+    if (!(await verifyPassword(current, user.password_hash))) {
+      await recordFailure(user)
+      throw new ApiError(401, '当前密码不正确。')
+    }
+
+    const updated = await db
+      .from('accounts')
+      .update({
+        password_hash: await hashPassword(next),
+        failed_attempts: 0,
+        locked_until: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', user.id)
+    if (updated.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+    await dropSessions(user.id)
+    const token = await createSession(user.id)
+    return ok({ token }, 200, { 'set-cookie': sessionCookie(token, isSecure(request)) })
+  }
+
+  async function recover(request, body) {
+    const account = normalizeAccount(body?.account)
+    const code = normalizeRecoveryCode(body?.recoveryCode)
+    const next = checkPassword(body?.newPassword)
+    if (!account || code.length !== 16) throw new ApiError(400, '请填写账号和 16 位恢复码。')
+    if (!next) throw new ApiError(400, `新密码需要 ${MIN_PASSWORD} 到 ${MAX_PASSWORD} 位。`)
+
+    const user = await findAccount(account)
+    if (!user) throw new ApiError(401, '账号或恢复码不正确。')
+    assertNotLocked(user)
+    if (!user.recovery_hash || (await sha256Hex(code)) !== user.recovery_hash) {
+      await recordFailure(user)
+      throw new ApiError(401, '账号或恢复码不正确。')
+    }
+
+    // 恢复码一次性：用过就换一张新的，旧的立刻失效
+    const recoveryCode = newRecoveryCode()
+    const updated = await db
+      .from('accounts')
+      .update({
+        password_hash: await hashPassword(next),
+        recovery_hash: await sha256Hex(normalizeRecoveryCode(recoveryCode)),
+        failed_attempts: 0,
+        locked_until: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', user.id)
+    if (updated.error) throw new ApiError(503, AUTH_UNAVAILABLE)
+    await dropSessions(user.id)
+    const token = await createSession(user.id)
+    return ok({ user: publicUser(user), token, recoveryCode }, 200, {
+      'set-cookie': sessionCookie(token, isSecure(request)),
+    })
+  }
+
   async function route(request) {
     const url = new URL(request.url)
     const match = url.pathname.match(/^\/(?:functions\/v1\/)?(?:app|app-d[0-9a-f]{32})(\/.*)?$/)
@@ -947,6 +1191,20 @@ export function application({ db, storage, BackendError }) {
       return jsonResponse({ name: 'OldTime API', version: '4.0.0', runtime: 'qoder-sites-edge' })
     }
 
+    // ── 账号 ───────────────────────────────────────────────
+    if (segments[0] === 'api' && segments[1] === 'auth') {
+      const rest = segments.slice(2)
+      if (rest.length === 1 && rest[0] === 'me' && method === 'GET') return await me(request)
+      if (rest.length === 1 && method === 'POST') {
+        if (rest[0] === 'logout') return await logout(request)
+        const body = await readJson(request)
+        if (rest[0] === 'register') return await register(request, body)
+        if (rest[0] === 'login') return await login(request, body)
+        if (rest[0] === 'password') return await changePassword(request, body)
+        if (rest[0] === 'recover') return await recover(request, body)
+      }
+    }
+
     // 分享卡片页：真实路径，爬虫能读到书名和封面
     if (segments[0] === 's' && segments.length === 2 && method === 'GET') {
       let slug = ''
@@ -963,7 +1221,7 @@ export function application({ db, storage, BackendError }) {
       const rest = segments.slice(2)
 
       if (rest.length === 0 && method === 'GET') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         const { books, pagination } = await listBooks(owner, url, false)
         return jsonResponse(
           { success: true, data: books, pagination },
@@ -976,13 +1234,13 @@ export function application({ db, storage, BackendError }) {
       }
 
       if (rest.length === 0 && method === 'POST') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         const book = await createBook(owner, await readJson(request))
         return ok(book, 201)
       }
 
       if (rest[0] === 'trash' && rest.length === 1 && method === 'GET') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         const { books, pagination } = await listBooks(owner, url, true)
         return jsonResponse({ success: true, data: books, pagination })
       }
@@ -1001,19 +1259,19 @@ export function application({ db, storage, BackendError }) {
       }
 
       if (rest.length === 1 && method === 'GET') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         const book = await loadOwnedBook(rest[0], owner)
         if (!book) throw new ApiError(404, '书籍不存在')
         return ok((await withPages([book]))[0])
       }
 
       if (rest.length === 1 && method === 'PATCH') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         return ok(await updateBook(rest[0], owner, await readJson(request)))
       }
 
       if (rest.length === 1 && method === 'DELETE') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         const book = await loadOwnedBook(rest[0], owner)
         if (!book) throw new ApiError(404, '书籍不存在')
         const result = await db
@@ -1026,7 +1284,7 @@ export function application({ db, storage, BackendError }) {
       }
 
       if (rest.length === 2 && rest[1] === 'restore' && method === 'POST') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         if (!UUID_RE.test(rest[0])) throw new ApiError(404, '书籍不存在或不在回收站')
         // SDK 不支持 .not()：先确认在回收站（deleted_at 非空），再恢复
         const trashed = rows(
@@ -1050,11 +1308,11 @@ export function application({ db, storage, BackendError }) {
     if (segments[0] === 'api' && segments[1] === 'uploads') {
       const rest = segments.slice(2)
       if (rest[0] === 'intent' && rest.length === 1 && method === 'POST') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         return await createUploadIntent(owner, await readJson(request))
       }
       if (rest.length === 2 && rest[1] === 'complete' && method === 'POST') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         return await completeUpload(owner, rest[0])
       }
     }
@@ -1068,7 +1326,7 @@ export function application({ db, storage, BackendError }) {
       const rest = segments.slice(2)
 
       if (rest.length === 0 && method === 'POST') {
-        const owner = requireOwner(request)
+        const owner = await requireOwner(request)
         return ok(await createDraft(owner, await readJson(request)), 201)
       }
 

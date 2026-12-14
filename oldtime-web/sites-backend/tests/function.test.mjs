@@ -13,12 +13,13 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x4
 function setup(db = createFakeDb()) {
   const storage = createFakeStorage()
   const handle = application({ db, storage, BackendError: FakeBackendError })
-  const call = (path, { method = 'GET', owner = OWNER, body } = {}) =>
+  const call = (path, { method = 'GET', owner = OWNER, body, token } = {}) =>
     handle({
       request: new Request(`${BASE}${path}`, {
         method,
         headers: {
           ...(owner ? { 'x-owner-id': owner } : {}),
+          ...(token ? { 'x-session-token': token } : {}),
           ...(body ? { 'content-type': 'application/json' } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -581,4 +582,174 @@ test('分享卡片页：带书名、封面和篇数；失效链接给 404 页面
   // 进了回收站的书，卡片页也打不开
   await ctx.call(`/api/books/${book.id}`, { method: 'DELETE' })
   assert.equal((await ctx.call(`/s/${book.share_token}`, { owner: '' })).status, 404)
+})
+
+// ── 账号（批 4.24）──────────────────────────────────────
+const ACCOUNT = { account: '13800138000', password: 'oldtime2026', displayName: '王源铭' }
+
+test('注册 → 本机书架归到账号 → 退出 → 登录 → 换手机登录', async () => {
+  const ctx = setup()
+  const media = await uploadImage(ctx)
+  const created = await ctx.json(await ctx.call('/api/books', { method: 'POST', body: bookInput(media.url) }))
+  assert.equal(created.status, 201)
+
+  const registered = await ctx.call('/api/auth/register', { method: 'POST', body: ACCOUNT })
+  const registeredBody = await registered.json()
+  assert.equal(registered.status, 201)
+  const { user, token, recoveryCode, claimed } = registeredBody.data
+  assert.equal(user.account, ACCOUNT.account)
+  assert.equal(user.displayName, ACCOUNT.displayName)
+  assert.equal(Object.hasOwn(user, 'password_hash'), false)
+  assert.match(recoveryCode, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/)
+  assert.equal(claimed.books, 1)
+  assert.equal(claimed.assets, 1)
+  assert.match(
+    registered.headers.get('set-cookie'),
+    /^oldtime_session=[A-Za-z0-9_-]+; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure$/,
+  )
+  // 服务端只存令牌的哈希，不存令牌本身
+  assert.notEqual(ctx.db.store.tables.sessions[0].token_hash, token)
+
+  // 原来的匿名身份下已经空了
+  const anonymous = await ctx.json(await ctx.call('/api/books'))
+  assert.equal(anonymous.body.data.length, 0)
+
+  // 带着会话令牌（哪怕换一个匿名身份）看到的是账号的书
+  const mine = await ctx.json(await ctx.call('/api/books', { token, owner: OTHER }))
+  assert.equal(mine.body.data.length, 1)
+  assert.equal(mine.body.data[0].title, '奶奶的旧时光')
+
+  const me = await ctx.json(await ctx.call('/api/auth/me', { token }))
+  assert.equal(me.body.data.user.id, user.id)
+  const nobody = await ctx.json(await ctx.call('/api/auth/me', { owner: '' }))
+  assert.equal(nobody.body.data.user, null)
+
+  // 退出：会话删掉，旧令牌失效
+  const out = await ctx.call('/api/auth/logout', { method: 'POST', token })
+  assert.equal(out.status, 200)
+  assert.match(out.headers.get('set-cookie'), /^oldtime_session=;/)
+  assert.equal((await ctx.json(await ctx.call('/api/auth/me', { token }))).body.data.user, null)
+  assert.equal((await ctx.json(await ctx.call('/api/books', { token, owner: OTHER }))).body.data.length, 0)
+
+  // 密码错了进不去
+  const wrong = await ctx.json(
+    await ctx.call('/api/auth/login', { method: 'POST', body: { account: ACCOUNT.account, password: 'wrong-password' } }),
+  )
+  assert.equal(wrong.status, 401)
+
+  const loggedIn = await ctx.json(await ctx.call('/api/auth/login', { method: 'POST', body: ACCOUNT }))
+  assert.equal(loggedIn.status, 200)
+  assert.equal(loggedIn.body.data.claimed.books, 0)
+
+  // 换一部手机：那边匿名身份下有一本，登录后并进同一个账号
+  const otherMedia = await uploadImage(ctx, { owner: OTHER })
+  await ctx.call('/api/books', { method: 'POST', owner: OTHER, body: bookInput(otherMedia.url, { title: '另一部手机上的书' }) })
+  const second = await ctx.json(await ctx.call('/api/auth/login', { method: 'POST', owner: OTHER, body: ACCOUNT }))
+  assert.equal(second.status, 200)
+  assert.equal(second.body.data.claimed.books, 1)
+  const shelf = await ctx.json(await ctx.call('/api/books', { token: second.body.data.token, owner: OTHER }))
+  assert.deepEqual(shelf.body.data.map((book) => book.title).sort(), ['奶奶的旧时光', '另一部手机上的书'].sort())
+})
+
+test('账号规则、重复注册、连续错密码锁定、找回密码、改密码', async () => {
+  const ctx = setup()
+  const invalidAccount = await ctx.json(
+    await ctx.call('/api/auth/register', { method: 'POST', body: { account: '12345', password: ACCOUNT.password } }),
+  )
+  assert.equal(invalidAccount.status, 400)
+  const shortPassword = await ctx.json(
+    await ctx.call('/api/auth/register', { method: 'POST', body: { account: ACCOUNT.account, password: '1234567' } }),
+  )
+  assert.equal(shortPassword.status, 400)
+
+  const first = await ctx.json(
+    await ctx.call('/api/auth/register', { method: 'POST', body: { ...ACCOUNT, account: '  Mom@Example.COM ' } }),
+  )
+  assert.equal(first.status, 201)
+  assert.equal(first.body.data.user.account, 'mom@example.com')
+  const duplicate = await ctx.json(
+    await ctx.call('/api/auth/register', { method: 'POST', body: { ...ACCOUNT, account: 'mom@example.com' } }),
+  )
+  assert.equal(duplicate.status, 409)
+
+  // 连续 5 次密码错：之后即使密码对也被锁 15 分钟
+  for (let i = 0; i < 5; i += 1) {
+    const failed = await ctx.json(
+      await ctx.call('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: 'wrong-password' } }),
+    )
+    assert.equal(failed.status, 401)
+  }
+  const locked = await ctx.json(await ctx.call('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: ACCOUNT.password } }))
+  assert.equal(locked.status, 429)
+
+  // 找回密码：错的恢复码不行；对的恢复码换一张新的，旧令牌全部失效
+  const stored = ctx.db.store.tables.accounts[0]
+  stored.locked_until = null
+  const badCode = await ctx.json(
+    await ctx.call('/api/auth/recover', {
+      method: 'POST',
+      body: { account: 'mom@example.com', recoveryCode: 'AAAA-AAAA-AAAA-AAAA', newPassword: 'newpass2026' },
+    }),
+  )
+  assert.equal(badCode.status, 401)
+
+  const oldToken = first.body.data.token
+  const recovered = await ctx.json(
+    await ctx.call('/api/auth/recover', {
+      method: 'POST',
+      body: { account: 'mom@example.com', recoveryCode: first.body.data.recoveryCode, newPassword: 'newpass2026' },
+    }),
+  )
+  assert.equal(recovered.status, 200)
+  assert.notEqual(recovered.body.data.recoveryCode, first.body.data.recoveryCode)
+  assert.equal((await ctx.json(await ctx.call('/api/auth/me', { token: oldToken }))).body.data.user, null)
+
+  // 旧恢复码不能再用；新密码能登录，旧密码不能
+  const reused = await ctx.json(
+    await ctx.call('/api/auth/recover', {
+      method: 'POST',
+      body: { account: 'mom@example.com', recoveryCode: first.body.data.recoveryCode, newPassword: 'thirdpass2026' },
+    }),
+  )
+  assert.equal(reused.status, 401)
+  const withNew = await ctx.json(
+    await ctx.call('/api/auth/login', { method: 'POST', body: { account: 'mom@example.com', password: 'newpass2026' } }),
+  )
+  assert.equal(withNew.status, 200)
+  const withOld = await ctx.json(await ctx.call('/api/auth/login', { method: 'POST', body: ACCOUNT }))
+  assert.equal(withOld.status, 401)
+
+  // 改密码：当前密码错不行；对的换新令牌，旧令牌失效
+  const token = withNew.body.data.token
+  const wrongCurrent = await ctx.json(
+    await ctx.call('/api/auth/password', { method: 'POST', token, body: { currentPassword: 'nope-nope', newPassword: 'thirdpass2026' } }),
+  )
+  assert.equal(wrongCurrent.status, 401)
+  const changed = await ctx.json(
+    await ctx.call('/api/auth/password', { method: 'POST', token, body: { currentPassword: 'newpass2026', newPassword: 'thirdpass2026' } }),
+  )
+  assert.equal(changed.status, 200)
+  assert.equal((await ctx.json(await ctx.call('/api/auth/me', { token }))).body.data.user, null)
+  assert.notEqual((await ctx.json(await ctx.call('/api/auth/me', { token: changed.body.data.token }))).body.data.user, null)
+  const anonymousChange = await ctx.json(
+    await ctx.call('/api/auth/password', { method: 'POST', body: { currentPassword: 'x', newPassword: 'thirdpass2026' } }),
+  )
+  assert.equal(anonymousChange.status, 401)
+})
+
+test('账号表还没建：匿名书架照常，账号接口 503', async () => {
+  const db = createFakeDb()
+  delete db.store.tables.accounts
+  delete db.store.tables.sessions
+  const ctx = setup(db)
+  const media = await uploadImage(ctx)
+  const created = await ctx.json(await ctx.call('/api/books', { method: 'POST', body: bookInput(media.url) }))
+  assert.equal(created.status, 201)
+  const listed = await ctx.json(await ctx.call('/api/books'))
+  assert.equal(listed.body.data.length, 1)
+  const me = await ctx.json(await ctx.call('/api/auth/me'))
+  assert.equal(me.status, 200)
+  assert.equal(me.body.data.user, null)
+  const registered = await ctx.json(await ctx.call('/api/auth/register', { method: 'POST', body: ACCOUNT }))
+  assert.equal(registered.status, 503)
 })

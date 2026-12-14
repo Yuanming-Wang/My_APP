@@ -11,6 +11,8 @@ const DEFAULTS = {
   drafts: { status: 'pending', book_id: null },
   draft_photos: { story: '' },
   assets: { thumbnail_url: null, thumbnail_path: null, book_id: null, status: 'pending', original_name: null },
+  accounts: { display_name: '', recovery_hash: '', failed_attempts: 0, locked_until: null },
+  sessions: {},
 }
 
 const UNIQUE = [
@@ -19,6 +21,8 @@ const UNIQUE = [
   ['assets', (row) => row.url],
   ['pages', (row) => `${row.book_id}:${row.page_index}`],
   ['draft_photos', (row) => `${row.draft_id}:${row.photo_index}`],
+  ['accounts', (row) => row.account],
+  ['sessions', (row) => row.token_hash],
 ]
 
 const CASCADE = { books: ['pages'], drafts: ['draft_photos'] }
@@ -176,7 +180,7 @@ class Query {
 
 export function createFakeDb() {
   const store = {
-    tables: { books: [], pages: [], drafts: [], draft_photos: [], assets: [] },
+    tables: { books: [], pages: [], drafts: [], draft_photos: [], assets: [], accounts: [], sessions: [] },
   }
   return {
     store,
