@@ -56,7 +56,7 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
 
   return (
     <PageContainer noBottomPadding>
-      <TopBar title="分享纪念册" onBack={() => onNavigate(ROUTES.READER, book.id)} />
+      <TopBar title="分享纪念册" brand onBack={() => onNavigate(ROUTES.READER, book.id)} />
       <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-10 sm:px-10 sm:pt-16">
         <h1 className="font-serif text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-tight">把纪念册送给家人</h1>
         <p className="mt-3 text-lg text-ink-soft">家人点开链接就能翻阅。有链接的人都可以打开这本书。</p>

@@ -39,7 +39,7 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
 
   return (
     <PageContainer noBottomPadding>
-      <TopBar title="制作纪念册" />
+      <TopBar title="制作纪念册" brand />
       <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-10 sm:pt-10">
         <StepRail current={3} />
 

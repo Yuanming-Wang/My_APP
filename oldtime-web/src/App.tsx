@@ -1,10 +1,12 @@
 import { useCallback, useEffect, lazy, Suspense, useMemo } from 'react'
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { BookOpen } from 'lucide-react'
 import { useStore } from './hooks/useStore'
 import { Toast } from './components/ui/Toast'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { Button } from './components/ui/Button'
+import { BrandMark } from './components/ui/BrandMark'
 import { ROUTES, ROUTE_PATHS } from './lib/constants'
 import { booksApi } from './lib/api'
 import { mapBook } from './lib/mappers'
@@ -60,9 +62,14 @@ function BooksHomeRoute({ onNavigate }: { onNavigate: NavigatePage }) {
 function ReaderError({ shared, onNavigate, retry }: { shared?: boolean; onNavigate: NavigatePage; retry?: () => void }) {
   return (
     <section className="mx-auto grid min-h-screen max-w-lg content-center justify-items-center gap-4 px-6 text-center">
-      <h1 className="font-serif text-3xl font-semibold">{shared ? '暂时无法打开分享' : '没有打开这本纪念册'}</h1>
+      {/* 家人收到失效链接时看到的就是这一屏：先认品牌，再给下一步 */}
+      <BrandMark size="lg" />
+      <span aria-hidden="true" className="mt-2 grid size-14 place-items-center rounded-full bg-moss-soft text-moss">
+        <BookOpen size={26} strokeWidth={1.6} />
+      </span>
+      <h1 className="mt-1 font-serif text-3xl font-semibold">{shared ? '暂时无法打开分享' : '没有打开这本纪念册'}</h1>
       <p className="text-lg text-ink-soft">{shared ? '请确认链接是否完整，或请家人重新发送。' : '可以重新尝试，或回到书架选择一本纪念册。'}</p>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
         {retry && <Button onClick={retry}>重新尝试</Button>}
         <Button variant="secondary" onClick={() => onNavigate(ROUTES.HOME)}>回到首页</Button>
       </div>

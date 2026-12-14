@@ -1,16 +1,31 @@
 import { useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Film, Images, Plus, Trash2 } from 'lucide-react'
+import type { ChangeEvent, DragEvent, FormEvent } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Film, Images, Plus, Trash2, Upload } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { PageContainer } from '../layout/PageContainer'
 import { TopBar } from '../layout/TopBar'
 import { StepRail } from '../layout/StepRail'
 import { Button } from '../ui/Button'
+import { BookMock } from '../ui/BookMock'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { MAX_OWNER_NAME_LENGTH, MAX_PHOTOS, MAX_VIDEOS, ROUTES } from '../../lib/constants'
 
 function formatDuration(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+}
+
+/** 空位占位：让老人先看见「这本书会有几页」，而不是面对一片空白 */
+function EmptySlot({ index }: { index: number }) {
+  return (
+    <li className="overflow-hidden rounded-2xl border border-dashed border-line-strong/70 bg-canvas/60">
+      <div className="grid aspect-[4/3] place-items-center text-ink-muted">
+        <span className="numeral text-sm">{String(index + 1).padStart(2, '0')}</span>
+      </div>
+      <div className="px-1.5 py-1">
+        <span className="px-1.5 text-sm text-ink-muted">{index === 0 ? '封面' : `第 ${index + 1} 页`}</span>
+      </div>
+    </li>
+  )
 }
 
 export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) {
@@ -29,13 +44,26 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [mediaError, setMediaError] = useState('')
   const [nameError, setNameError] = useState('')
+  const [dragging, setDragging] = useState(false)
   const imageCount = draftMedia.filter((item) => item.type === 'image').length
   const videoCount = draftMedia.length - imageCount
   const busy = processing || generating
+  const full = imageCount === MAX_PHOTOS && videoCount === MAX_VIDEOS
+  const cover = draftMedia[0]
 
   const handleFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
+    if (!files.length) return
+    setMediaError('')
+    setMediaError(await addMedia(files))
+  }
+
+  const handleDrop = async (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    if (busy || full) return
+    const files = Array.from(event.dataTransfer.files ?? [])
     if (!files.length) return
     setMediaError('')
     setMediaError(await addMedia(files))
@@ -63,9 +91,11 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
     setDeleteId(null)
   }
 
+  const slots = Math.max(MAX_PHOTOS, draftMedia.length)
+
   return (
     <PageContainer noBottomPadding>
-      <TopBar title="制作纪念册" onBack={() => onNavigate(ROUTES.HOME)} />
+      <TopBar title="制作纪念册" brand onBack={() => onNavigate(ROUTES.HOME)} />
 
       <form onSubmit={handleNext} className="mx-auto w-full max-w-6xl flex-1 px-5 pb-32 pt-6 sm:px-10 sm:pt-10">
         <StepRail current={1} />
@@ -78,30 +108,49 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
         </header>
 
         <div className="grid items-stretch gap-4 lg:grid-cols-[1.55fr_1fr]">
-          <div className="rounded-[24px] border border-line bg-surface p-3 sm:p-4">
+          <div
+            onDragOver={(event) => {
+              event.preventDefault()
+              if (!busy && !full) setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={`flex flex-col rounded-[24px] border bg-surface p-3 transition-colors sm:p-4 ${
+              dragging ? 'border-moss bg-moss-soft/50' : 'border-line'
+            }`}
+          >
             <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFiles} />
             <button
               ref={pickerRef}
               type="button"
-              disabled={busy || (imageCount === MAX_PHOTOS && videoCount === MAX_VIDEOS)}
+              disabled={busy || full}
               onClick={() => fileRef.current?.click()}
-              className="group flex min-h-[236px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-moss hover:bg-moss-soft disabled:opacity-60"
+              className="group flex min-h-[268px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-moss hover:bg-moss-soft disabled:opacity-60"
             >
-              <span className="mb-4 grid size-12 place-items-center rounded-full bg-moss-soft text-moss">
-                {processing ? <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Images size={23} aria-hidden="true" />}
+              <span className="mb-4 grid size-14 place-items-center rounded-full bg-moss-soft text-moss transition-transform group-hover:scale-105">
+                {processing ? (
+                  <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : dragging ? (
+                  <Upload size={26} aria-hidden="true" />
+                ) : (
+                  <Images size={25} aria-hidden="true" />
+                )}
               </span>
-              <span className="flex items-center gap-2 font-serif text-xl font-semibold">
-                {!busy && <Plus size={18} aria-hidden="true" />}
-                {processing ? '正在读取文件…' : '从相册选择照片或视频'}
+              <span className="flex items-center gap-2 font-serif text-xl font-semibold sm:text-2xl">
+                {!busy && !dragging && <Plus size={18} aria-hidden="true" />}
+                {processing ? '正在读取文件…' : dragging ? '松手就加进来' : full ? '已经放满了' : '从相册选择照片或视频'}
               </span>
               <span className="mt-2 text-sm leading-relaxed text-ink-soft sm:text-base">
+                {full ? `最多 ${MAX_PHOTOS} 张照片和 ${MAX_VIDEOS} 个视频` : '也可以把照片直接拖到这里'}
+              </span>
+              <span className="mt-1 text-sm leading-relaxed text-ink-muted sm:text-base">
                 最多 {MAX_PHOTOS} 张照片和 {MAX_VIDEOS} 个视频
               </span>
             </button>
             {mediaError && <p role="alert" className="px-2 pt-3 text-base text-danger">{mediaError}</p>}
           </div>
 
-          <section aria-labelledby="cover-details" className="rounded-[24px] border border-line bg-moss-soft p-5 sm:p-7">
+          <section aria-labelledby="cover-details" className="flex flex-col rounded-[24px] border border-line bg-moss-soft p-5 sm:p-7">
             <h2 id="cover-details" className="flex items-center gap-2 font-serif text-xl font-semibold text-moss">
               <BookOpen size={20} aria-hidden="true" /> 封面信息
             </h2>
@@ -123,49 +172,72 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             />
             {nameError && <p role="alert" id="draft-name-error" className="mt-2 text-base text-danger">{nameError}</p>}
             <p id="draft-name-hint" className="mt-3 text-base leading-relaxed text-ink-soft">这个名字会和纪念册一起保存。</p>
+
+            {/* 实时封面预览：选了照片、填了名字，右边这本书就跟着变 */}
+            <div className="mt-6 flex flex-1 flex-col border-t border-line/70 pt-5">
+              <p className="text-sm font-medium text-ink-soft">封面预览</p>
+              <div className="flex flex-1 items-center justify-center py-4">
+                <div className="w-full max-w-[148px] sm:max-w-[200px]">
+                  <BookMock
+                    coverUrl={cover?.thumbnailUrl || cover?.previewUrl}
+                    title={ownerName.trim() ? `${ownerName.trim()}的纪念册` : '你的纪念册'}
+                    caption={cover ? '家庭纪念册' : '选一张照片做封面'}
+                  />
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
-        {draftMedia.length > 0 && (
-          <section aria-labelledby="selected-media" className="mt-9 sm:mt-11">
-            <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
-              <div>
-                <h2 id="selected-media" className="font-serif text-2xl font-semibold">已选内容</h2>
-                <p className="mt-1.5 text-base text-ink-soft">第一项会作为封面。用箭头调整顺序。</p>
-              </div>
+        <section aria-labelledby="selected-media" className="mt-9 sm:mt-11">
+          <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
+            <div>
+              <h2 id="selected-media" className="font-serif text-2xl font-semibold">
+                {draftMedia.length ? '已选内容' : '这本书的页面'}
+              </h2>
+              <p className="mt-1.5 text-base text-ink-soft">
+                {draftMedia.length
+                  ? '第一项会作为封面。用箭头调整顺序。'
+                  : `最多 ${MAX_PHOTOS} 页，第一页是封面。选好照片后会出现在这里。`}
+              </p>
+            </div>
+            {draftMedia.length > 0 && (
               <button type="button" disabled={busy} onClick={() => setDeleteId('all')} className="min-h-11 text-base text-ink-soft underline underline-offset-4 hover:text-danger disabled:opacity-50">
                 清空草稿
               </button>
-            </div>
-            <ol className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,148px),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(208px,1fr))] sm:gap-5">
-              {draftMedia.map((item, index) => {
-                const label = `第 ${index + 1} 项${item.type === 'video' ? '视频' : '照片'}`
-                return (
-                  <li key={item.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
-                    <div className="relative aspect-[4/3] overflow-hidden bg-soft">
-                      <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="size-full object-cover" decoding="async" />
-                      {index === 0 && <span className="absolute left-2 top-2 rounded-md bg-moss px-2.5 py-1 text-sm font-medium text-surface">封面</span>}
-                      {item.type === 'video' && (
-                        <span className="absolute bottom-2 right-2 flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-2 tabular-nums text-ink">
-                          <Film size={16} aria-hidden="true" />
-                          {item.duration !== undefined && <span className="text-sm">{formatDuration(item.duration)}</span>}
-                        </span>
-                      )}
+            )}
+          </div>
+          <ol className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,148px),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(208px,1fr))] sm:gap-5">
+            {draftMedia.map((item, index) => {
+              const label = `第 ${index + 1} 项${item.type === 'video' ? '视频' : '照片'}`
+              return (
+                <li key={item.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-soft">
+                    <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="size-full object-cover" decoding="async" />
+                    {index === 0 && <span className="absolute left-2 top-2 rounded-md bg-moss px-2.5 py-1 text-sm font-medium text-surface">封面</span>}
+                    {item.type === 'video' && (
+                      <span className="absolute bottom-2 right-2 flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-2 tabular-nums text-ink">
+                        <Film size={16} aria-hidden="true" />
+                        {item.duration !== undefined && <span className="text-sm">{formatDuration(item.duration)}</span>}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between px-1.5 py-1">
+                    <span className="px-1.5 text-sm font-medium tabular-nums text-ink-soft">第 {index + 1} 页</span>
+                    <div className="flex items-center">
+                      <button type="button" aria-label={`前移${label}`} title="前移" disabled={busy || index === 0} onClick={() => moveMedia(item.id, -1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`后移${label}`} title="后移" disabled={busy || index === draftMedia.length - 1} onClick={() => moveMedia(item.id, 1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`移除${label}`} title="移除" disabled={busy} onClick={() => setDeleteId(item.id)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-danger-soft hover:text-danger disabled:opacity-30"><Trash2 size={17} aria-hidden="true" /></button>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between px-1.5 py-1">
-                      <span className="px-1.5 text-sm font-medium tabular-nums text-ink-soft">第 {index + 1} 页</span>
-                      <div className="flex items-center">
-                        <button type="button" aria-label={`前移${label}`} title="前移" disabled={busy || index === 0} onClick={() => moveMedia(item.id, -1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
-                        <button type="button" aria-label={`后移${label}`} title="后移" disabled={busy || index === draftMedia.length - 1} onClick={() => moveMedia(item.id, 1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
-                        <button type="button" aria-label={`移除${label}`} title="移除" disabled={busy} onClick={() => setDeleteId(item.id)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-danger-soft hover:text-danger disabled:opacity-30"><Trash2 size={17} aria-hidden="true" /></button>
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          </section>
-        )}
+                  </div>
+                </li>
+              )
+            })}
+            {Array.from({ length: Math.max(0, slots - draftMedia.length) }, (_, i) => (
+              <EmptySlot key={`empty-${draftMedia.length + i}`} index={draftMedia.length + i} />
+            ))}
+          </ol>
+        </section>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-10">

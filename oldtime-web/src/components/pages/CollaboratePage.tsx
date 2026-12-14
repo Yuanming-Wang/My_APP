@@ -379,7 +379,7 @@ export function CollaboratePage() {
 
   return (
     <PageContainer noBottomPadding>
-      <TopBar title="家人协作" />
+      <TopBar title="家人协作" brand />
       {draft.isPending && <p role="status" className="mx-auto p-12 text-moss">正在打开协作草稿…</p>}
       {draft.isError && <ErrorState title="无法打开协作草稿" message={draft.error.message} onRetry={() => void draft.refetch()} />}
       {draft.data?.status === 'pending' && <CollaborationEditor key={draftId} draft={draft.data} />}

@@ -27,7 +27,7 @@ export function StoriesPage({ onNavigate }: { onNavigate: (v: string) => void })
 
   return (
     <PageContainer noBottomPadding>
-      <TopBar title="制作纪念册" onBack={recordingBusy ? undefined : () => onNavigate(ROUTES.CREATE)} />
+      <TopBar title="制作纪念册" brand onBack={recordingBusy ? undefined : () => onNavigate(ROUTES.CREATE)} />
 
       <div className="mx-auto w-full max-w-6xl flex-1 px-5 pb-48 pt-6 sm:px-10 sm:pb-32 sm:pt-10">
         <StepRail current={2} />
