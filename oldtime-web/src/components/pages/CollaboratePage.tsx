@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { BookOpen, CheckCircle2 } from 'lucide-react'
 import { PageContainer } from '../layout/PageContainer'
 import { TopBar } from '../layout/TopBar'
+import { ArrowLink } from '../ui/ArrowLink'
+import { BookMock } from '../ui/BookMock'
 import { Button } from '../ui/Button'
 import { ErrorState } from '../ui/ErrorState'
 import { RequestError, draftsApi } from '../../lib/api'
 import { runPool } from '../../lib/pool'
-import { MAX_STORY_LENGTH } from '../../lib/constants'
+import { MAX_STORY_LENGTH, ROUTES, ROUTE_PATHS } from '../../lib/constants'
 
 interface Draft {
   id: string
@@ -267,7 +269,9 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
       return
     }
     try {
-      await draftsApi.complete(draft.id)
+      const finished = await draftsApi.complete(draft.id)
+      // 成书结果只在这一刻拿得到：存进缓存，交给完成页展示成品
+      queryClient.setQueryData(['finished-book', draft.id], finished.data ?? null)
       writeStoredEdits(draft.id, {})
       queryClient.setQueryData<Draft>(['draft', draft.id], (current) => (current ? { ...current, status: 'completed' } : current))
     } catch (err) {
@@ -328,13 +332,13 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-10 sm:px-10" aria-labelledby="collaborate-title">
+    <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-6 sm:px-10 sm:pt-10" aria-labelledby="collaborate-title">
       <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">帮 {draft.owner_name} 写故事</h1>
-      <p className="mt-3 text-lg text-ink-soft">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
-      <ol className="mt-7 space-y-4">
+      <p className="mt-2 text-lg text-ink-soft sm:mt-3">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
+      <ol className="mt-6 space-y-4 sm:mt-7">
         {changed.map((photo, index) => (
           <li className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr]" key={photo.id}>
-            <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[4/3] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" decoding="async" />
+            <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[16/10] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" decoding="async" />
             <div className="p-5 sm:p-6">
               <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-moss">第 {index + 1} 张照片</label>
               <textarea id={`story-${photo.id}`} value={photo.story} maxLength={MAX_STORY_LENGTH} onChange={(event) => startEdit(photo.id, event.target.value)} disabled={completing} className="input mt-3 min-h-32" placeholder="照片里是谁？那天发生了什么？" />
@@ -343,7 +347,8 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
           </li>
         ))}
       </ol>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
+      {/* 照片多的时候（最多 12 张）不用滚到底才能保存和成书：手机上这一条始终贴在屏幕底部 */}
+      <div className="sticky bottom-0 z-30 -mx-5 mt-5 flex flex-wrap items-center justify-between gap-3 border border-line bg-surface/95 px-5 py-4 shadow-[0_-12px_28px_-20px_rgba(43,36,27,0.5)] backdrop-blur-md sm:static sm:mx-0 sm:rounded-xl sm:p-5 sm:shadow-card">
         <p className="text-ink-soft" role="status">
           已写 {written} / {draft.photos.length} 张 · {saving ? '正在保存…' : error ? '有文字还没保存' : conflictCount > 0 ? '有照片需要您选择用哪一版' : dirty ? '停笔后会自动保存' : '已保存'}
         </p>
@@ -373,9 +378,72 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
   )
 }
 
+/** 成书接口返回的书（服务端原样字段）；重新打开已完成的链接时拿不到它，用草稿兜底 */
+interface FinishedBook {
+  title?: string
+  cover_image_url?: string
+  archive_no?: string
+  owner_name?: string
+  pages?: unknown[]
+}
+
+/**
+ * 完成页：把刚做好的那本书摆出来——家人写完字，看到的不是一句「做好了」，
+ * 而是自己的话已经变成了一本有封面、有编号、有篇幅的册子。
+ */
+function FinishedBook({ draft, book }: { draft: Draft; book?: FinishedBook | null }) {
+  const navigate = useNavigate()
+  const coverUrl = book?.cover_image_url || draft.photos[0]?.image_url
+  const title = book?.title || '值得珍藏的一天'
+  const pageCount = book?.pages?.length ?? draft.photos.length
+  const ownerName = book?.owner_name || draft.owner_name
+
+  return (
+    <section className="mx-auto w-full max-w-[1020px] px-5 pb-20 pt-6 sm:px-10 sm:pt-12">
+      <div className="grid items-center gap-7 rounded-[28px] border border-line bg-surface p-5 sm:p-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14 lg:p-12">
+        <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px]">
+          <BookMock coverUrl={coverUrl} title={title} caption="家庭纪念册" className="w-full max-w-[200px] sm:max-w-[224px]" />
+        </div>
+        <div>
+          <p className="inline-flex items-center gap-2 text-moss">
+            <CheckCircle2 size={22} strokeWidth={1.8} aria-hidden="true" />
+            <span className="text-base">已经装订好</span>
+          </p>
+          <h1 className="mt-3 font-serif text-[clamp(2rem,4.4vw,3rem)] font-semibold leading-tight text-ink">纪念册已做好</h1>
+          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
+            您写的每一段话，都已经收进这本纪念册里。发出邀请的家人可以在原来的设备上打开「我的书架」，翻阅整本。
+          </p>
+          <dl className="mt-7 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5 text-base">
+            {book?.archive_no && (
+              <div>
+                <dt className="text-ink-muted">编号</dt>
+                <dd className="numeral mt-1 text-ink">{book.archive_no}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-ink-muted">珍藏</dt>
+              <dd className="mt-1 break-words text-ink">{ownerName}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">篇幅</dt>
+              <dd className="mt-1 text-ink">{pageCount} 篇</dd>
+            </div>
+          </dl>
+          <div className="mt-7">
+            <ArrowLink onClick={() => navigate(ROUTE_PATHS[ROUTES.CREATE])}>我也要为家人做一本</ArrowLink>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function CollaboratePage() {
   const { draftId = '' } = useParams()
+  const queryClient = useQueryClient()
   const draft = useQuery<Draft>({ queryKey: ['draft', draftId], queryFn: async () => (await draftsApi.get(draftId)).data, retry: false })
+  // 只在刚成书的那一刻有值；刷新后没有也不影响，FinishedBook 会用草稿里的照片兜底
+  const finishedBook = draft.data?.status === 'completed' ? queryClient.getQueryData<FinishedBook>(['finished-book', draftId]) : undefined
 
   return (
     <PageContainer noBottomPadding>
@@ -384,13 +452,7 @@ export function CollaboratePage() {
       {draft.isError && <ErrorState title="无法打开协作草稿" message={draft.error.message} onRetry={() => void draft.refetch()} />}
       {draft.data?.status === 'pending' && <CollaborationEditor key={draftId} draft={draft.data} />}
       {draft.data?.status === 'expired' && <ErrorState title="协作链接已过期" message="请家人重新发送一份邀请。" />}
-      {draft.data?.status === 'completed' && (
-        <section className="mx-auto grid max-w-lg justify-items-center gap-4 px-5 py-16 text-center">
-          <CheckCircle2 size={46} className="text-moss" strokeWidth={1.5} />
-          <h1 className="font-serif text-4xl font-semibold">纪念册已做好</h1>
-          <p className="text-lg text-ink-soft">发出邀请的家人可以在原来的设备上打开「我的书架」，翻阅这本纪念册。</p>
-        </section>
-      )}
+      {draft.data?.status === 'completed' && <FinishedBook draft={draft.data} book={finishedBook} />}
     </PageContainer>
   )
 }
