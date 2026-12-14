@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { BookOpen, Check, ExternalLink, Link2, QrCode, Share2 } from 'lucide-react'
+import { BookOpen, Check, ExternalLink, Link2, QrCode, Send } from 'lucide-react'
 import type { Book } from '../../types'
 import { useStore } from '../../hooks/useStore'
 import { PageContainer } from '../layout/PageContainer'
@@ -9,13 +9,19 @@ import { TopBar } from '../layout/TopBar'
 import { Button } from '../ui/Button'
 import { ROUTES } from '../../lib/constants'
 import { ShareQr } from '../ui/ShareQr'
+import { WeChatGuide } from '../ui/WeChatGuide'
+import { isWeChat, shareCardUrl, shareMessage } from '../../lib/share'
 
 export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route: string, bookId?: string) => void }) {
   const [copied, setCopied] = useState(false)
   const [copyMessage, setCopyMessage] = useState('')
+  const [guideOpen, setGuideOpen] = useState(false)
   const link = useRef<HTMLInputElement>(null)
   const showToast = useStore((state) => state.showToast)
-  const url = `${window.location.origin}${window.location.pathname}#/share/${encodeURIComponent(book.shareSlug)}`
+  // 真实路径的卡片页：微信里发出去带书名和封面，不是光秃秃的网址
+  const url = shareCardUrl(book.shareSlug, window.location.origin)
+  const inWeChat = isWeChat(navigator.userAgent)
+  const canShare = typeof navigator.share === 'function'
 
   useEffect(() => {
     const previous = document.title
@@ -37,12 +43,23 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
     }
   }
 
-  const share = async () => {
-    try {
-      await navigator.share({ title: book.title, url })
-    } catch (error) {
-      if (!(error instanceof DOMException) || error.name !== 'AbortError') showToast('请复制链接后发送给家人')
+  const shareToWeChat = async () => {
+    // 微信内置浏览器：没有系统分享面板，只能引导用户点右上角「···」
+    if (inWeChat) {
+      setGuideOpen(true)
+      return
     }
+    if (canShare) {
+      try {
+        await navigator.share({ title: `${book.title} · 旧时光`, text: shareMessage(book.title), url })
+        return
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+      }
+    }
+    // 电脑浏览器等没有分享面板的设备：复制链接，用户自己去微信里粘贴
+    await copy()
+    showToast('已复制链接，打开微信粘贴就能发送')
   }
 
   return (
@@ -61,10 +78,10 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
               </div>
               <label htmlFor="share-link" className="mt-5 block font-medium text-ink">阅读链接</label>
               <input id="share-link" type="url" ref={link} readOnly value={url} onFocus={(event) => event.target.select()} className="input mt-2 text-base" />
-              <p className="mt-2 text-base text-ink-soft" role="status">{copyMessage}</p>
+              <p className="mt-2 text-base text-ink-soft" role="status">{copyMessage || '发到微信时，链接会带上书名和封面。'}</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Button size="lg" onClick={() => void copy()} icon={copied ? <Check size={19} /> : <Link2 size={19} />}>{copied ? '再次复制' : '复制链接'}</Button>
-                {typeof navigator.share === 'function' && <Button size="lg" variant="secondary" onClick={() => void share()} icon={<Share2 size={18} />}>发送给家人</Button>}
+                <Button size="lg" onClick={() => void shareToWeChat()} icon={<Send size={18} />}>发到微信</Button>
+                <Button size="lg" variant="secondary" onClick={() => void copy()} icon={copied ? <Check size={19} /> : <Link2 size={19} />}>{copied ? '再次复制' : '复制链接'}</Button>
               </div>
               <a href={url} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 text-ink-soft underline underline-offset-4 hover:text-ink">预览家人看到的页面 <ExternalLink size={17} /></a>
             </div>
@@ -76,6 +93,7 @@ export function SharePage({ book, onNavigate }: { book: Book; onNavigate: (route
           </div>
         )}
       </section>
+      <WeChatGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
     </PageContainer>
   )
 }

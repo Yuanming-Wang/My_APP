@@ -5,7 +5,7 @@
    - 照片 / 录音（/uploads、/functions/v1/app/api/media）：缓存优先，断网回退到缓存。
      缓存里只有「最近读过的两本书」，由页面打开书时发消息指定；其余地址照常走网络。
    - /api、/functions 下的其余接口：永远走网络，不缓存用户数据 */
-const VERSION = 'oldtime-v8'
+const VERSION = 'oldtime-v9'
 const MEDIA = 'oldtime-media-v1'
 const MANIFEST = '/__offline_manifest__'
 const KEEP_BOOKS = 2
@@ -115,7 +115,18 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || isBypassed(url)) return
+  if (url.origin !== self.location.origin) return
+
+  // 分享卡片页（/…/s/<token>）：在线时照常走网络；断网时拿缓存的首页外壳顶上，
+  // 页面会把地址换算成 #/share/<token>，从本机副本打开。卡片 HTML 不进外壳缓存。
+  if (request.mode === 'navigate' && /\/s\/[A-Za-z0-9_-]{8,64}\/?$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/'))),
+    )
+    return
+  }
+
+  if (isBypassed(url)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(

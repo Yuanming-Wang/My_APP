@@ -8,6 +8,8 @@ import { existsSync } from 'fs'
 import booksRouter from './routes/books.js'
 import uploadRouter from './routes/upload.js'
 import draftsRouter from './routes/drafts.js'
+import db from './db.js'
+import { renderShareCard } from './services/share-card.js'
 import { ownerContext } from './middleware/owner.js'
 import { securityHeaders } from './middleware/security.js'
 import { rateLimit } from './middleware/rate-limit.js'
@@ -90,6 +92,12 @@ export function createApp() {
   app.use('/api/upload', uploadRouter)
   app.use('/api/drafts', draftsRouter)
 
+  // 分享卡片页：真实路径，微信等爬虫能读到书名和封面；不需要 owner
+  app.get('/api/s/:slug', (req, res) => {
+    const { status, html } = renderShareCard(db, req.params.slug, `${req.protocol}://${req.get('host')}`)
+    res.status(status).set('Cache-Control', 'public, max-age=60').type('html').send(html)
+  })
+
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
@@ -112,6 +120,7 @@ export function createApp() {
         'GET /api/books/trash': '获取当前 owner 的回收站书籍列表',
         'GET /api/books/:id': '获取当前 owner 的单本书籍',
         'GET /api/books/slug/:slug': '按分享 token 获取书籍',
+        'GET /api/s/:slug': '分享卡片页（HTML）：带书名、封面和篇数，微信等爬虫能读到；真人打开会跳到阅读器',
         'POST /api/books': '创建新书',
         'PATCH /api/books/:id': '更新书籍',
         'DELETE /api/books/:id': '软删除书籍（移入回收站，30 天后由维护脚本彻底清理）',

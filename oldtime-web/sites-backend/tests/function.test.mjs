@@ -552,3 +552,33 @@ test('每个响应都带请求编号，出错时正文里也带着同一个编�
   assert.equal(invalid.requestId, invalidResponse.headers.get('x-request-id'))
   assert.ok(Array.isArray(invalid.details))
 })
+
+test('分享卡片页：带书名、封面和篇数；失效链接给 404 页面', async () => {
+  const ctx = setup()
+  const media = await uploadImage(ctx, { thumbnail: true })
+  const input = bookInput(media.url)
+  input.pages[0].thumbnailUrl = media.thumbnailUrl
+  const created = await ctx.json(await ctx.call('/api/books', { method: 'POST', body: input }))
+  const book = created.body.data
+
+  const response = await ctx.call(`/s/${book.share_token}`, { owner: '' })
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/html/)
+  const html = await response.text()
+  assert.match(html, /<title>奶奶的旧时光 · 旧时光<\/title>/)
+  assert.match(html, /共 1 篇回忆，点开就能翻阅。/)
+  // 云端缩略图是浏览器生成的 JPEG，可以直接进卡片
+  assert.ok(html.includes(`<meta property="og:image" content="https://site.test${media.thumbnailUrl}">`))
+  assert.ok(html.includes(`<meta http-equiv="refresh" content="0; url=https://site.test/#/share/${book.share_token}">`))
+  assert.ok(!html.includes('owner_id'))
+
+  const missing = await ctx.call('/s/short', { owner: '' })
+  assert.equal(missing.status, 404)
+  const missingHtml = await missing.text()
+  assert.match(missingHtml, /这个链接已经打不开了/)
+  assert.ok(!missingHtml.includes('http-equiv="refresh"'))
+
+  // 进了回收站的书，卡片页也打不开
+  await ctx.call(`/api/books/${book.id}`, { method: 'DELETE' })
+  assert.equal((await ctx.call(`/s/${book.share_token}`, { owner: '' })).status, 404)
+})

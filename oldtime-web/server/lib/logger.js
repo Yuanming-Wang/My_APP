@@ -6,6 +6,7 @@ const threshold = LEVELS[process.env.LOG_LEVEL] ?? LEVELS.info
 
 const SENSITIVE_SEGMENTS = [
   [/\/books\/slug\/[^/]+/g, '/books/slug/:token'],
+  [/\/api\/s\/[^/]+/g, '/api/s/:token'],
   [/\/drafts\/[0-9a-f-]{36}/gi, '/drafts/:id'],
   [/\/photos\/[0-9a-f-]{36}/gi, '/photos/:id'],
 ]

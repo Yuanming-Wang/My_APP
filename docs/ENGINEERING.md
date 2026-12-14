@@ -67,7 +67,8 @@ D:\My_APP
 ├── 云端 Sites：POST /api/uploads/intent（按该 owner 已用字节查配额、签发直传地址）-> 浏览器直传 Storage -> POST /api/uploads/:id/complete（回读对象、核对体积与文件头）-> GET /api/media/:id 302 到签名地址
 ├── /api/books         -> owner 隔离；books + pages -> SQLite / Postgres
 ├── /api/drafts        -> 协作草稿
-└── /api/books/slug/:slug -> 随机 share_token 分享阅读（兼容旧 share_slug）
+├── /api/books/slug/:slug -> 随机 share_token 分享阅读（兼容旧 share_slug）
+└── /api/s/:slug     -> 分享卡片页（HTML：书名、封面、篇数的 OG 标签；真人打开跳到 #/share/:slug）
 ```
 
 已验证可用：
@@ -75,7 +76,7 @@ D:\My_APP
 - 选图 -> 上传 -> 生成 -> 阅读 -> 分享链接跨浏览器打开
 - 录音 -> 上传 -> 阅读页原声播放（真实 WAV 已验证 `readyState=4`）
 - 协作草稿创建 -> 孩子打开 `#/help/:draftId` -> 填故事 -> 完成生成书籍
-- `npm run lint`、`npm run test:all`（单元 23 + Express 26 + 云端函数 17）、`npm run build`、`npm run build:sites`（含性能预算门禁）通过
+- `npm run lint`、`npm run test:all`（单元 34 + Express 27 + 云端函数 18）、`npm run build`、`npm run build:sites`（含性能预算门禁）通过
 - `npm run server` 可启动，上传/建书/按 slug 查询/列表/删除已实测
 - owner 隔离、随机分享 token、assets 级联清理、上传校验、配额、限流、安全头、请求编号、备份恢复已由 API 测试覆盖；云端链路的桌面与移动实测记录见优化日志
 
@@ -90,7 +91,7 @@ D:\My_APP
 | 语音讲述 / 原声回放 | 每页最多录 30 秒，录音中显示电平条、3 秒无声给出提示；上传后可在阅读页播放 |
 | 规则生成标题和章节 | 由 `src/lib/generator.ts` 处理（非 AI） |
 | 阅读（封面/内页/证书） | 目录、照片、视频、原声、大字模式（偏好持久化）、触控与方向键翻页；媒体加载失败有提示和「重新加载」，恢复联网自动重试 |
-| 分享（按 token 从服务端加载） | 链接、二维码、支持设备上的系统分享；公开阅读和书架编辑使用独立路由与缓存，兼容旧 `share_slug` |
+| 分享（按 token 从服务端加载） | 链接是真实路径的卡片页（`/api/s/:slug`，带书名、封面、篇数，微信等爬虫读得到），二维码、支持设备上的系统分享、微信内置浏览器里的右上角引导；公开阅读和书架编辑使用独立路由与缓存，兼容旧 `share_slug` |
 | 书架与成书后编辑 | 搜索书名或姓名；书主可修改书名、从内页选封面、改章节标题和文字；编辑未保存时关闭会先确认 |
 | 协作编辑 | 可直接复制邀请链接，家人能先保存再成册；停笔自动保存、离开页面冲刷、条件写入（家人先改过返回 409，由本人拍板）；7 天有效，支持回访查看完成状态。邀请只携带照片与文字，实时状态和通知仍待实现 |
 | 账号/数据归属 | 匿名 owner cookie / `X-Owner-Id`；书籍按 owner 隔离；旧数据 `owner_id NULL` 兼容 |
@@ -107,7 +108,7 @@ D:\My_APP
 | OpenAPI 契约 | `GET /api/openapi.json`，定义在 `server/openapi.js` |
 | 数据库迁移 | 版本化迁移，`user_version = 4` |
 | 云端后端 | Qoder Sites Edge Function 实现同一套接口；数据库 SDK 只有 `select(含 count)/eq/is/gte/order/limit/range/single/insert/update/delete`，没有 `.in/.not/.like/.or/.maybeSingle`，改动语义时两侧一起改 |
-| 测试 | 单元 27 项（vitest）、Express 26 项、云端函数 17 项；`npm run test:all` 一起跑 |
+| 测试 | 单元 34 项（vitest）、Express 27 项、云端函数 18 项；`npm run test:all` 一起跑 |
 | CI | GitHub Actions：`npm ci` + lint + `test:all` + `build` + `build:sites` + `npm audit --omit=dev --audit-level=high` |
 | 性能预算 | `scripts/check-budgets.mjs` 挂在 `build:sites` 链尾：入口 50 / vendor 65 / runtime 5 / 首屏 115 / 单个惰性块 15 / 合计 168 KB（gzip），超限构建失败 |
 | 草稿续作 | 草稿源文件与文本持久化在 IndexedDB，重开页面自动恢复并提示；`pagehide` / 切后台时补写，清空草稿时删除记录 |
@@ -339,6 +340,7 @@ PATCH  /api/books/:id
 DELETE /api/books/:id
 POST   /api/books/:id/restore
 GET    /api/books/slug/:slug
+GET    /api/s/:slug
 POST   /api/drafts
 GET    /api/drafts/:id
 PUT    /api/drafts/:id/photos/:photoId
@@ -348,7 +350,7 @@ GET    /api/health
 GET    /api/openapi.json
 ```
 
-云端用同一批书籍与草稿接口，上传换成 `POST /api/uploads/intent`、`POST /api/uploads/:id/complete`、`GET /api/media/:id`；路径前缀是 `/functions/v1/app/api`。OpenAPI 契约目前只描述本地这一套。
+云端用同一批书籍与草稿接口，上传换成 `POST /api/uploads/intent`、`POST /api/uploads/:id/complete`、`GET /api/media/:id`；路径前缀是 `/functions/v1/app/api`。分享卡片页在云端是 `/functions/v1/app/s/:slug`（不在 `/api` 下）。OpenAPI 契约目前只描述本地这一套。
 
 后续再加：`GET /api/books/:id/events`（SSE）、`POST /api/books/:id/audio`、`GET /api/share/:token`。
 

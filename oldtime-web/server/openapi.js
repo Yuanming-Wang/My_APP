@@ -140,6 +140,18 @@ export const openapi = {
     '/books/slug/{slug}': {
       get: { summary: '按分享 token 获取书籍', responses: { 200: { description: 'OK' }, 404: { description: '链接失效' } } },
     },
+    '/s/{slug}': {
+      get: {
+        summary: '分享卡片页（HTML）：带书名、封面和篇数，微信等爬虫能读到；真人打开会跳到阅读器',
+        parameters: [
+          { name: 'slug', in: 'path', required: true, schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,64}$' } },
+        ],
+        responses: {
+          200: { description: '卡片页 HTML', content: { 'text/html': { schema: { type: 'string' } } } },
+          404: { description: '链接失效（同样是 HTML 页面）' },
+        },
+      },
+    },
     '/upload': {
       post: {
         summary: '上传图片',

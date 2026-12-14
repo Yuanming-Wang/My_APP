@@ -672,8 +672,49 @@ test('every response carries a request id and failed requests quote it', async (
 
 test('logged paths never carry share tokens or draft ids', () => {
   assert.equal(redactPath('/api/books/slug/2I9EP63Zxg8eu9Zr'), '/api/books/slug/:token')
+  assert.equal(redactPath('/api/s/2I9EP63Zxg8eu9Zr'), '/api/s/:token')
   assert.equal(redactPath(`/api/drafts/${randomUUID()}/photos/${randomUUID()}`), '/api/drafts/:id/photos/:id')
   assert.equal(redactPath('/api/books'), '/api/books')
+})
+
+test('share card page carries the title, cover and page count for link previews', async () => {
+  const owner = randomUUID()
+  const photo = await uploadImage(owner)
+  const book = await createBook(owner, {
+    title: '1998年春节，全家吃年夜饭',
+    ownerName: '1998年春节，全家吃年夜饭',
+    coverImageUrl: photo.url,
+    pages: [
+      { pageIndex: 1, imageUrl: photo.url, thumbnailUrl: photo.thumbnail, rawStory: '第一篇' },
+      { pageIndex: 2, imageUrl: photo.url, rawStory: '第二篇' },
+    ],
+  })
+
+  const res = await fetch(`${base}/api/s/${book.share_token}`)
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('content-type'), /text\/html/)
+  const html = await res.text()
+  assert.match(html, /<title>1998年春节，全家吃年夜饭 · 旧时光<\/title>/)
+  assert.match(html, /共 2 篇回忆，点开就能翻阅。/)
+  // 本地缩略图是 WebP，微信不一定认，卡片退回 JPEG 原图
+  assert.ok(html.includes(`<meta property="og:image" content="${base}${photo.url}">`))
+  assert.ok(html.includes(`<meta http-equiv="refresh" content="0; url=${base}/#/share/${book.share_token}">`))
+  assert.ok(!html.includes('owner_id'))
+
+  const tricky = await createBook(owner, { title: '<script>alert(1)</script>' })
+  const trickyHtml = await (await fetch(`${base}/api/s/${tricky.share_token}`)).text()
+  assert.ok(!trickyHtml.includes('<script>alert(1)</script>'))
+  assert.ok(trickyHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+
+  const missing = await fetch(`${base}/api/s/short`)
+  assert.equal(missing.status, 404)
+  const missingHtml = await missing.text()
+  assert.match(missingHtml, /这个链接已经打不开了/)
+  assert.ok(!missingHtml.includes('http-equiv="refresh"'))
+
+  // 进了回收站的书，卡片页也打不开
+  await request(`/api/books/${book.id}`, { owner, method: 'DELETE' })
+  assert.equal((await fetch(`${base}/api/s/${book.share_token}`)).status, 404)
 })
 
 test('backup verifies itself, prunes by retention, and restores the whole database', async () => {

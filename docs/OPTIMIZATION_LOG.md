@@ -1157,3 +1157,30 @@
 4. Bot 在自己的会话目录用 `git archive HEAD` 建干净副本构建，不碰 `D:\My_APP`；发版期间仍然不要改仓库。
 
 还剩什么：功能补齐里还差协作的实时状态与通知、留言、按住说话的手势、3 套主题、BGM；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上断网验证过。
+
+### 批 4.21（已完成，待发布）：发到微信——分享链接带书名和封面，微信里点「发到微信」有引导
+
+起因：用户原话「能不能关联微信让人能直接发出去」。先查清边界（见下面「做不了的部分」），再做不依赖任何微信账号的三件事。
+
+改了什么：
+
+1. **分享卡片页**（`sites-function/routes.mjs` 的 `shareCard`、新增 `server/services/share-card.js` + `server/app.js` 的 `GET /api/s/:slug`）：按分享 token 出一张静态 HTML，带 `<title>`、description、`og:title` / `og:description` / `og:image`、canonical；真人打开用 `<meta http-equiv="refresh">` 跳到 `/#/share/<token>`（Express 生产 CSP 禁止内联脚本，所以不用 JS 跳转）。失效或进了回收站的书返回 404 页面「这个链接已经打不开了」，不跳转。原来分享的是 `#/share/<token>` 哈希路由，微信和短信的爬虫不跑 JS，抓到的只有空标题。
+2. **卡片图的选择**（两侧同名的 `pickCardImage`）：封面页缩略图 → 首页缩略图 → 封面原图 → 首页原图，但只取 JPG / PNG。云端缩略图（`?variant=thumb`）是浏览器生成的 JPEG，可以直接用；本地 Sharp 生成的缩略图是 WebP，微信不一定显示，就退回 JPEG 原图。
+3. **分享页**（`SharePage.tsx`）：链接、二维码、「预览家人看到的页面」都换成卡片地址；主按钮「发到微信」——微信内置浏览器里盖一层右上角引导（`ui/WeChatGuide.tsx`：「点右上角的“···”」→「再点“发送给朋友”」），有 `navigator.share` 的设备唤起系统分享面板并带文案，其余设备复制链接并提示。
+4. **断网从卡片链接进入**（`main.tsx` + `public/sw.js` v9）：SW 对 `/…/s/<token>` 的导航请求网络优先、失败回退缓存里的首页外壳；页面启动时把路径换算成 `#/share/<token>`，阅读器从本机副本打开。卡片 HTML 不进外壳缓存。
+5. **站点级分享图**：`index.html` 补 `og:*` 标签，新增 `public/share-card.jpg`（1200×630）。
+6. **登记**：`server/openapi.js` 加 `/s/{slug}`，`/api` 端点清单加一行，日志路径打码 `/api/s/:token`。
+
+怎么验证（`.workbuddy/tmp/share-check.mjs`，生产构建 + Express 内存库 + 无头 Chrome）：
+
+- 卡片页：200、`text/html`、`Cache-Control: public, max-age=60`；标题「1998年春节，全家吃年夜饭 · 旧时光」、描述「共 1 篇回忆，点开就能翻阅。」、`og:image` 是 JPEG（200）、refresh 指向 `/#/share/<token>`、HTML 里没有 `owner_id`；`/api/s/short` 返回 404 页面。
+- 浏览器打开卡片链接 → 落到 `/#/share/<token>`，阅读器封面正常。
+- 微信 UA（iPhone + MicroMessenger）点「发到微信」→ 引导层出现（`role="dialog"`），Esc 关闭。
+- 断网后再打开卡片链接 → SW 顶上首页外壳，地址换成 `#/share/<token>`，书从本机副本打开，顶部有「暂时连不上网络」，封面图加载成功。控制台错误 0。
+- 测试：新增 `src/lib/__tests__/share.test.ts`（7 项）、Express 1 项、云端 1 项；`npm run lint` 干净；`npm run test:all` 全绿（单元 34 + Express 27 + 云端 18）；`npm run build`、`npm run build:sites` 通过，预算六项全 ✓（入口 `assets/index-DXUYKPbz.js`）。
+
+做不了的部分（要如实告诉用户）：微信登录、JS-SDK 自定义分享卡片（标题、描述、缩略图由微信签名控制）、一键发朋友圈，都需要微信公众平台账号（AppID / AppSecret）、认证过的域名和后端签名；仓库和用户手里都没有这套资质，这次没有接。用户能提供公众号资质后才可以接。
+
+没验证的部分：真实微信里的卡片样式、爬虫抓不抓得到图（只有发布后用真实微信才能确认）；线上 `/functions/v1/app/s/<token>` 在真实站点上的表现；桌面端系统分享面板在真机上的样子。
+
+还剩什么：功能补齐里还差协作的实时状态与通知、留言、按住说话的手势、3 套主题、BGM；首页三步区块留白偏大、空书架苔绿底板与全站色语言不一致；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上验证；批 4.21 尚未发版。
