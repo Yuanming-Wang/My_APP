@@ -6,8 +6,7 @@ import { IS_SITES } from './config'
 
 // 应用配置
 export const APP_NAME = '旧时光'
-export const APP_NAME_EN = 'OldTime'
-export const APP_SLOGAN = '旧时光，新珍藏'
+export const APP_SLOGAN = '把回忆做成一本书'
 export const APP_DESCRIPTION = '让每一位老人都能拥有一本值得珍藏的数字纪念册'
 
 // 限制

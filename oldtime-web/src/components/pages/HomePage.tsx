@@ -4,19 +4,42 @@ import { BookOpen, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { booksApi } from '../../lib/api'
 import { ROUTES } from '../../lib/constants'
-import { DEMO_BOOK, HERO_IMAGE } from '../../lib/demo'
+import { DEMO_BOOK } from '../../lib/demo'
 import type { Book } from '../../types'
 import { BookTrash } from '../books/BookTrash'
+import { HeroCollage } from '../home/HeroCollage'
+import { SampleSpread } from '../home/SampleSpread'
+import { SiteFooter } from '../home/SiteFooter'
+import { StepsSection } from '../home/StepsSection'
 import { ArrowLink } from '../ui/ArrowLink'
 import { BookImage } from '../ui/BookMedia'
+import { BrandMark } from '../ui/BrandMark'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 
-const STEPS = [
-  { title: '选照片', description: '从相册里挑几张照片或一段老录像，第一张就是封面。' },
-  { title: '讲故事', description: '写几句，或者录一段声音，原声会一起留在书里。' },
-  { title: '装订成书', description: '一键生成标题和章节，做成能翻阅、能分享、能打印的书。' },
-]
+const NAV_ITEMS = [
+  { label: '怎么做', target: 'how' },
+  { label: '样书', target: 'sample' },
+  { label: '我的书架', target: 'shelf' },
+] as const
+
+const HIGHLIGHTS = ['不用注册，打开就能做', '每本最多十二张照片', '可分享，也可打印成册']
+
+function ShelfSkeleton() {
+  return (
+    <ul className="mt-8 grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-hidden="true">
+      {[0, 1, 2, 3].map((item) => (
+        <li key={item} className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="skeleton aspect-[4/3] rounded-none" />
+          <div className="space-y-2.5 px-4 pb-5 pt-4">
+            <div className="skeleton h-5 w-2/3" />
+            <div className="skeleton h-4 w-1/3" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate: (route: string, bookId?: string) => void; shelfPending: boolean; retryShelf?: () => void }) {
   const books = useStore((state) => state.books)
@@ -47,65 +70,78 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
 
   const create = () => onNavigate(ROUTES.CREATE)
   const openDemo = () => onNavigate(ROUTES.READER, DEMO_BOOK.id)
-  const goToShelf = () => document.getElementById('shelf')?.scrollIntoView({ block: 'start' })
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
     <div className="bg-canvas text-ink">
-      <header className="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto max-w-[1200px] px-5 sm:px-10">
-          <div className="flex h-16 items-center justify-between gap-4 border-b border-line">
-            <span className="whitespace-nowrap font-serif text-[22px] font-semibold tracking-[0.18em]">旧时光</span>
-            <ArrowLink onClick={goToShelf}>我的书架</ArrowLink>
-          </div>
+      <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-10">
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="旧时光，回到顶部">
+            <BrandMark />
+          </button>
+
+          <nav className="hidden items-center gap-8 md:flex" aria-label="主导航">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.target}
+                type="button"
+                onClick={() => scrollTo(item.target)}
+                className="min-h-11 text-[17px] font-medium text-ink-soft transition-colors hover:text-ink"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <Button size="md" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
         </div>
       </header>
 
       <main>
-        {/* 主视觉：一整块海报级模块，文字和照片是一个构图 */}
+        {/* 主视觉：文字和「人 + 书」是一个构图 */}
         <section className="mx-auto max-w-[1200px] px-5 pt-8 sm:px-10 sm:pt-12" aria-labelledby="home-title">
-          <div className="grain overflow-hidden rounded-module border border-line bg-surface shadow-card lg:grid lg:grid-cols-[0.92fr_1.08fr]">
+          <div className="grain overflow-hidden rounded-module border border-line bg-surface shadow-card lg:grid lg:grid-cols-[1.04fr_0.96fr]">
             <div className="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-16">
-              <p className="text-sm font-medium tracking-[0.2em] text-moss">家庭纪念册</p>
-              <h1 id="home-title" className="mt-5 font-serif text-[clamp(2.6rem,5vw,4.4rem)] font-semibold leading-[1.16] tracking-tight">
+              <p className="flex items-center gap-3 text-[15px] font-medium tracking-[0.2em] text-moss">
+                <span aria-hidden="true" className="h-px w-8 bg-signal" />
+                家庭纪念册
+              </p>
+              <h1 id="home-title" className="mt-6 font-serif text-[clamp(2.6rem,5.2vw,4.6rem)] font-semibold leading-[1.14] tracking-tight">
                 把回忆<br />做成一本书。
               </h1>
-              <p className="mt-5 max-w-[360px] text-[18px] leading-relaxed text-ink-soft">
-                选几张照片，写下故事，或录一段声音，做成可以翻阅和分享的家庭纪念册。
+              <p className="mt-6 max-w-[420px] text-[19px] leading-[1.8] text-ink-soft">
+                选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的家庭纪念册。
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
-                <Button size="lg" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
+              <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+                <Button size="hero" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
                 <ArrowLink onClick={openDemo}>翻阅样书</ArrowLink>
               </div>
+              <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-6 text-[16px] text-ink-soft">
+                {HIGHLIGHTS.map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-signal" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <img
-              src={HERO_IMAGE}
-              alt="奶奶坐在窗边的木桌前，翻看一本旧相册"
-              width="1600"
-              height="1067"
-              fetchPriority="high"
-              className="aspect-[3/2] w-full bg-soft object-cover lg:aspect-auto lg:h-full"
-            />
+
+            <div className="border-t border-line bg-soft px-6 py-12 sm:px-12 sm:py-16 lg:border-l lg:border-t-0 lg:py-20">
+              <HeroCollage />
+            </div>
           </div>
         </section>
 
-        {/* 三步说明：编号 + 标题 + 一行说明 */}
-        <section className="mx-auto max-w-[1200px] px-5 py-14 sm:px-10 sm:py-20" aria-label="怎么做出纪念册">
-          <ol className="grid gap-8 border-t border-line pt-10 sm:grid-cols-3 sm:gap-10">
-            {STEPS.map((step, index) => (
-              <li key={step.title}>
-                <p className="numeral text-sm">0{index + 1}</p>
-                <h2 className="mt-2 font-serif text-2xl font-semibold">{step.title}</h2>
-                <p className="mt-2 text-[17px] leading-relaxed text-ink-soft">{step.description}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <StepsSection />
+
+        <SampleSpread onOpen={openDemo} />
 
         <section id="shelf" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-16 sm:px-10" aria-labelledby="shelf-title">
           <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3 border-t border-line pt-10">
             <div>
-              <h2 id="shelf-title" className="font-serif text-3xl font-medium sm:text-4xl">我的书架</h2>
-              <p className="mt-2 text-[17px] text-ink-soft">做好的纪念册都收在这里。</p>
+              <p className="numeral text-sm">我的书架</p>
+              <h2 id="shelf-title" className="mt-2 font-serif text-3xl font-medium sm:text-4xl">做好的纪念册</h2>
+              <p className="mt-2 text-[17px] text-ink-soft">都收在这里，随时可以翻。</p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setTrashOpen(true)} icon={<Trash2 size={18} />}>回收站</Button>
           </div>
@@ -118,7 +154,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
           )}
 
           {shelfPending && personalBooks.length === 0 ? (
-            <p className="py-14 text-ink-soft" role="status">正在打开书架…</p>
+            <ShelfSkeleton />
           ) : personalBooks.length > 0 ? (
             <>
               <div className="my-7 flex flex-wrap items-center justify-between gap-3">
@@ -134,7 +170,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
               ) : (
                 <ul className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                   {results.map((book) => (
-                    <li key={book.id} className="group relative min-w-0 overflow-hidden rounded-card border border-line bg-surface transition-all duration-200 hover:border-line-strong hover:shadow-card">
+                    <li key={book.id} className="group relative min-w-0 overflow-hidden rounded-card border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card">
                       <button type="button" onClick={() => onNavigate(ROUTES.READER, book.id)} className="block w-full text-left">
                         <div className="aspect-[4/3] overflow-hidden bg-soft">
                           {book.coverImageUrl
@@ -153,19 +189,24 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
               )}
             </>
           ) : !retryShelf && (
-            <div className="mt-8 rounded-card border border-dashed border-line-strong bg-surface/60 px-6 py-14 text-center">
-              <BookOpen size={40} className="mx-auto text-moss" strokeWidth={1.3} aria-hidden="true" />
-              <h3 className="mt-5 font-serif text-2xl font-semibold">{hasDraft ? '手边还有一本在做' : '这里会收着你的纪念册'}</h3>
-              <p className="mx-auto mt-2 max-w-sm text-[17px] text-ink-soft">{hasDraft ? '回到制作页，接着整理照片和故事。' : '从一张照片开始，做一本属于你的书。'}</p>
-              <Button className="mt-7" size="lg" onClick={create}>{hasDraft ? '继续制作' : '开始制作'}</Button>
+            <div className="mt-8 overflow-hidden rounded-module border border-dashed border-line-strong bg-surface/70 px-6 py-16 text-center">
+              <span className="mx-auto grid size-16 place-items-center rounded-full bg-moss-soft text-moss">
+                <BookOpen size={30} strokeWidth={1.4} aria-hidden="true" />
+              </span>
+              <h3 className="mt-6 font-serif text-2xl font-semibold sm:text-3xl">{hasDraft ? '手边还有一本在做' : '这里会收着你的纪念册'}</h3>
+              <p className="mx-auto mt-3 max-w-md text-[18px] leading-relaxed text-ink-soft">
+                {hasDraft ? '回到制作页，接着整理照片和故事。' : '从一张照片开始，做一本属于你的书。'}
+              </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
+                <Button size="lg" onClick={create}>{hasDraft ? '继续制作' : '开始制作'}</Button>
+                <ArrowLink onClick={openDemo}>先翻翻样书</ArrowLink>
+              </div>
             </div>
           )}
         </section>
       </main>
 
-      <footer className="mx-auto max-w-[1200px] px-5 pb-12 sm:px-10">
-        <p className="border-t border-line pt-6 text-[15px] text-ink-muted">旧时光 · 把回忆做成一本书</p>
-      </footer>
+      <SiteFooter />
 
       {trashOpen && <BookTrash onClose={() => setTrashOpen(false)} />}
       <ConfirmDialog open={Boolean(deleting)} title="移出书架" message={remove.isError ? remove.error.message : `《${deleting?.title ?? ''}》会移到回收站，可在清理前恢复。`} confirmText="移到回收站" danger loading={remove.isPending} onConfirm={() => { if (deleting) remove.mutate(deleting) }} onClose={() => { if (!remove.isPending) setDeleting(null) }} />

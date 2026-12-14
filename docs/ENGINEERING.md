@@ -13,10 +13,11 @@ D:\My_APP
 ├── oldtime-web/                 Web 主应用（唯一开发的端）
 │   ├── src/                     React 前端
 │   │   ├── components/pages/    7 个页面文件（Home、Create、Stories、Generating、Reader、Share、Collaborate）
+│   │   ├── components/home/     首页区块（HeroCollage 实体册子样机、StepsSection、SampleSpread、SiteFooter）
 │   │   ├── components/books/    纪念册编辑、回收站
 │   │   ├── components/layout/   PageContainer、StepRail、TopBar
 │   │   ├── components/story/    StoryCard（录音 + 文字）
-│   │   ├── components/ui/       Button、Card、Modal、Toast、BookMedia、ErrorBoundary 等
+│   │   ├── components/ui/       Button、Card、Modal、Toast、BookMedia、BrandMark、Reveal、ErrorBoundary 等
 │   │   ├── hooks/useStore.ts    Zustand 单一 store
 │   │   ├── hooks/useAudioRecorder.ts  MediaRecorder 录音
 │   │   ├── lib/                 api、config、constants、generator、mappers、media、image、pool、draftStorage、qrcode、utils、demo

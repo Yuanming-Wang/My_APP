@@ -10,4 +10,10 @@
   link.href = '/demo/hero-album.webp'
   link.fetchPriority = 'high'
   document.head.appendChild(link)
+
+  var cover = document.createElement('link')
+  cover.rel = 'preload'
+  cover.as = 'image'
+  cover.href = '/demo/sample-cover.webp'
+  document.head.appendChild(cover)
 })()

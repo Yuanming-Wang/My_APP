@@ -120,6 +120,84 @@ button:disabled {
     border: 1px solid var(--gold);
   }
 
+  /* 滚动到视口再入场；系统开了「减少动态效果」时直接显示 */
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 700ms var(--ease-out-expo), transform 700ms var(--ease-out-expo);
+  }
+
+  .reveal.is-shown {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ── 实体册子样机：封面 + 书脊 + 纸口，纯纸感材质 ───────────── */
+  .book-stage {
+    perspective: 1500px;
+  }
+
+  .book3d {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    transform-style: preserve-3d;
+    transform: rotateY(22deg) rotateX(-4deg);
+    transition: transform 600ms var(--ease-out-expo);
+    animation: book-enter 1000ms var(--ease-out-expo) backwards;
+  }
+
+  .book-stage:hover .book3d {
+    transform: rotateY(15deg) rotateX(-3deg);
+  }
+
+  .book3d__cover,
+  .book3d__back,
+  .book3d__spine,
+  .book3d__top {
+    position: absolute;
+  }
+
+  .book3d__cover {
+    inset: 0;
+    overflow: hidden;
+    border-radius: 3px 10px 10px 3px;
+    background: var(--paper);
+    transform: translateZ(24px);
+    box-shadow: 0 34px 60px -34px rgba(43, 36, 27, 0.5), 0 2px 6px rgba(43, 36, 27, 0.1);
+  }
+
+  .book3d__back {
+    inset: 0;
+    border-radius: 3px 10px 10px 3px;
+    background: #efe7d8;
+    transform: translateZ(-24px);
+  }
+
+  /* 书脊：竖在封面左缘，向后 48px，把封面和封底连起来 */
+  .book3d__spine {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 48px;
+    transform-origin: left center;
+    transform: translateZ(24px) rotateY(90deg);
+    border-radius: 3px 0 0 3px;
+    background: linear-gradient(90deg, #5b4a39 0%, #7a6450 38%, #4e3f31 100%);
+  }
+
+  /* 纸口：顶面露出的一叠书页 */
+  .book3d__top {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 48px;
+    transform-origin: top center;
+    transform: translateZ(24px) rotateX(-90deg);
+    border-radius: 3px 10px 0 0;
+    background: repeating-linear-gradient(90deg, #fbf7ee 0 2px, #e7decc 2px 3px);
+  }
+
   /* 深色界面里的极轻颗粒，避免大面积纯色发"塑料光" */
   .grain {
     position: relative;
@@ -143,6 +221,28 @@ button:disabled {
   }
   100% {
     background-position: -200% 0;
+  }
+}
+
+@keyframes book-enter {
+  from {
+    opacity: 0;
+    transform: translateY(28px) rotateY(46deg) rotateX(-10deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(22deg) rotateX(-4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .book3d {
+    animation: none;
   }
 }
 
