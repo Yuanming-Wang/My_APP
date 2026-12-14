@@ -1,8 +1,5 @@
 import { API_BASE } from './config'
 
-/** 分享 token：与服务端一致（Express services/share-card.js、sites-function/routes.mjs） */
-export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/
-
 /**
  * 分享链接的路径：本地 /api/s/<token>，线上 /functions/v1/app/s/<token>。
  * 这是真实路径，微信、短信、邮件的爬虫能抓到书名和封面；真人打开会跳到阅读器。

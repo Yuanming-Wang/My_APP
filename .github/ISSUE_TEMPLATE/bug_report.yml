@@ -1,0 +1,37 @@
+name: 问题反馈
+description: 页面出错、显示不对、点不动
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量写清是在哪一步出的问题。
+  - type: input
+    id: where
+    attributes:
+      label: 在哪个页面
+      placeholder: 例如：制作页第二步、阅读器、分享页
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 期望看到什么，实际看到什么
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: 设备
+      options:
+        - 手机（微信内）
+        - 手机（浏览器）
+        - 电脑
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图或录屏
+      description: 可以直接把图片拖进来

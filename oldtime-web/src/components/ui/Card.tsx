@@ -44,25 +44,3 @@ export function Card({
     </div>
   )
 }
-
-interface CardHeaderProps {
-  title: string
-  subtitle?: string
-  action?: ReactNode
-}
-
-export function CardHeader({ title, subtitle, action }: CardHeaderProps) {
-  return (
-    <div className="flex items-center justify-between px-5 py-4 border-b border-line">
-      <div>
-        <h3 className="text-[16px] font-semibold text-ink tracking-heading">{title}</h3>
-        {subtitle && <p className="text-[13px] text-ink-muted mt-0.5">{subtitle}</p>}
-      </div>
-      {action && <div>{action}</div>}
-    </div>
-  )
-}
-
-export function CardContent({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('px-5 pb-5 pt-3', className)}>{children}</div>
-}

@@ -2,6 +2,16 @@
   "name": "oldtime-web",
   "private": true,
   "version": "1.0.0",
+  "description": "旧时光 OldTime：面向 60+ 老人的数字纪念册 Web 应用",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yuanming-Wang/Old_time.git"
+  },
+  "bugs": "https://github.com/Yuanming-Wang/Old_time/issues",
+  "engines": {
+    "node": ">=22.12"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -53,7 +53,8 @@
 
 ## 二、当前真实状态（2026-12-14）
 
-- 仓库 `D:\My_APP`，分支 `main`（`codex/oldtime-redesign` 早已快进合并，不要再用）。
+- 仓库 `D:\Old_time`，分支 `main`（`codex/oldtime-redesign` 早已快进合并，不要再用）。
+- 仓库 2026-12-15 改名：GitHub `Yuanming-Wang/Old_time`、本地目录 `D:\Old_time`；旧地址 301 跳新地址，`origin` 已指向新地址。
 - **线上已是批 4.27**（入口 `index-9BIePhUf.js`，提交 `5d40148`，2026-12-15 00:57 发布）。平台侧记录：`index.html` 与本地 `dist-sites/index.html` 逐字节一致，引用 `/assets/index-9BIePhUf.js`。**线上实测核对没做成**：发布后站点当日访问配额耗尽（429），08:00（北京时间）重置后要补核一遍（入口哈希、大字开关、控制台）。
 - 上一版是批 4.24–4.26 合成的一大版（入口 `index-Cqe5KUHV.js`，提交 `fc2e815`，2026-12-14 22:26 发布；线上账号表已建，线上实测注册 201、错密码 401、登录 200）。
 - **发版判定标准**：线上入口哈希必须等于本地 `oldtime-web/dist-sites/assets/index-*.js`。**不要信 Bot 报的 action id**，只信哈希。
@@ -80,6 +81,7 @@
 | 4.25 | 首屏大字重做（第二行 130px、字重 900、「一本书」金色、逐字显影） | 已发布（随 4.26 一起） |
 | 4.26 | 阅读器大字模式重做（整本书放大、两格开关、手机不吸顶） | 已发布（线上入口 `index-Cqe5KUHV.js`） |
 | 4.27 | 整站大字（首页、制作、账号等一起放大，首屏加开关）+ 阅读器故事正文显影 | 已发布（线上入口 `index-9BIePhUf.js`；线上实测核对待配额重置后补） |
+| 4.28 | 仓库整理（删死代码、补工程文件、README 重写）与改名 `Old_time` | 已提交，未发布（不含运行时改动） |
 
 ### 批 4.16（已发布，线上入口 `index-C8v95UFH.js`，提交 `903f245`）
 
@@ -117,7 +119,7 @@
 
 ## 五、实测脚本
 
-临时脚本都在 `D:\My_APP\.workbuddy\tmp\`（已 gitignore，**不进仓库**），需要时照着改：
+临时脚本都在 `D:\Old_time\.workbuddy\tmp\`（已 gitignore，**不进仓库**），需要时照着改：
 
 - `reader-fx-check.mjs`：阅读器「听整本」+ 进度记忆（起内存库 + Vite + 无头 Chrome，建带录音的书）
 - `collab-check.mjs` / `conflict-check.mjs`：协作页链路、冲突态、过期态（过期态要用**文件库**才能改库触发）

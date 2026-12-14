@@ -5,7 +5,7 @@ export { compressImage, createThumbnail } from './image'
 const SESSION_KEY = 'oldtime-session-token'
 
 /** 会话令牌：登录后服务端只存它的哈希；浏览器这里存一份，随每个请求用 X-Session-Token 发送。 */
-export function getSessionToken(): string {
+function getSessionToken(): string {
   try {
     return localStorage.getItem(SESSION_KEY) || ''
   } catch {

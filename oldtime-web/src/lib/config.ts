@@ -5,7 +5,7 @@
 
 const env = import.meta.env
 
-export const BACKEND: 'server' | 'sites' = env.VITE_BACKEND === 'sites' ? 'sites' : 'server'
+const BACKEND: 'server' | 'sites' = env.VITE_BACKEND === 'sites' ? 'sites' : 'server'
 export const IS_SITES = BACKEND === 'sites'
 
 /** API 基址。Sites 形态必须走网关的逻辑函数路径，不能用 /api（静态托管不转发）。 */

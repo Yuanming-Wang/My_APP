@@ -7,7 +7,6 @@ import { IS_SITES } from './config'
 // 应用配置
 export const APP_NAME = '旧时光'
 export const APP_SLOGAN = '把回忆做成一本书'
-export const APP_DESCRIPTION = '让每一位老人都能拥有一本值得珍藏的数字纪念册'
 
 // 限制
 export const MAX_PHOTOS = 12
@@ -22,10 +21,6 @@ export const MAX_BOOK_TITLE_LENGTH = 50
 export const MAX_STORY_LENGTH = 500
 
 // 动画时长 (ms)
-export const ANIMATION_FAST = 150
-export const ANIMATION_NORMAL = 200
-export const ANIMATION_SLOW = 300
-export const SPLASH_DURATION = 2200
 export const TOAST_DURATION = 2500
 
 // 路由
@@ -69,11 +64,4 @@ export const TEXTS = {
   POLISHING: '正在润色故事...',
   GENERATING: '正在生成封面...',
   COMPLETE: '入藏完成！',
-} as const
-
-// 主题
-export const THEMES = {
-  YEARS_GOLD: 'years_gold',
-  OCEAN_BLUE: 'ocean_blue',
-  FAMILY_WARMTH: 'family_warmth',
 } as const

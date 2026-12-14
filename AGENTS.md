@@ -11,6 +11,7 @@
 ```
 oldtime-web/    # Web 应用（React 前端 + Express 后端）
 docs/           # 产品目标、原始方案、技术现状、视觉规范
+.github/        # CI、Dependabot、Issue 与 PR 模板
 AGENTS.md       # 工程约定
 README.md       # 仓库首页（怎么跑 + 文档索引）
 ```
@@ -177,7 +178,7 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 - 线上站点 oldtime-memoir（`https://oldtime-memoir-kpgzb3zqblz.qoder.zone`）由桌面端 **Qoder CN** 账号发布，其他账号 `list_sites` 看不到它。
 
   ![桌面上的两个图标：左边 Qoder 是当前这个工作区（在这里优化），右边 Qoder CN 是发布账号](docs/assets/qoder-accounts.png)
-- **优化、测试、提交、推送**在额度充足的账号里做：目录 `D:\My_APP`，分支 `main`（原 `codex/oldtime-redesign` 已快进合并并删除远端跟踪，之后都在 `main` 上做）。
+- **优化、测试、提交、推送**在额度充足的账号里做：目录 `D:\Old_time`，分支 `main`（原 `codex/oldtime-redesign` 已快进合并并删除远端跟踪，之后都在 `main` 上做）。
 - **发布只交给 Qoder CN 的 Bot**，其他 agent 不要自己尝试发布。Qoder CN 额度很少，只让它发布，不要让它做优化。
 - 那个 Bot 是 Qoder CN 左侧聊天列表里**小黄鸭头像、名字就叫「Bot」**的那个会话：
 
@@ -195,7 +196,7 @@ cd C:\oldtime && npm run db:backup -- --keep=14
 - 让别的 agent 指挥发布时，只发下面这段最小指令，不讲流程：
 
   ```
-  指挥 Qoder CN 的 Bot：把 D:\My_APP 分支 main 的当前提交发布到站点 oldtime-memoir。
+  指挥 Qoder CN 的 Bot：把 D:\Old_time 分支 main 的当前提交发布到站点 oldtime-memoir。
   不用等我确认，现在就直接执行发布。
   只发布，不改代码、不动数据库和线上数据、不改访问策略；找不到站点或工作区有未提交改动，就先停下来把卡点告诉我。发布完把站点地址和 action id 回报给我。
   ```
@@ -228,7 +229,7 @@ agent-desktop restore --window-id <id> --headed  # 恢复后 bounds 变成正常
 - 对输入框直接 `click` 会 `ACTION_FAILED`（元素没有 Invoke），`press ctrl+v` 也就落空——焦点根本没进去。
 - `set-value --stdin` 能把整段指令写进输入框（`delivered_verified`），但 React 的 onChange 不会触发，「发送消息」按钮仍是 `disabled`。
 - 真正能发出去的组合是：`set-value --stdin` 写文本 → `batch [focus, type 一个空格]`（空格触发 onChange，按钮随即启用）→ `click`「发送消息」。发完用 `snapshot` 看消息列表里有没有这句话。
-- 副作用：路径里的反斜杠会被转成正斜杠（`D:\My_APP` → `D:/My_APP`），Bot 认得，不用纠正。
+- 副作用：路径里的反斜杠会被转成正斜杠（`D:\Old_time` → `D:/Old_time`），Bot 认得，不用纠正。
 
 **4. 输入框的绝对坐标取决于窗口当前位置，每次都要重新算。** 先 `list-windows` 拿窗口 `bounds`，再按截图里输入框的相对位置换算；窗口尺寸一变坐标就失效。点偏到窗口底边时，点击会「成功」但输入框没聚焦，粘贴和按键都无效。
 
@@ -273,7 +274,7 @@ ls oldtime-web/dist-sites/assets/ | grep -E '^index-'
 用户会在多个有额度的 agent 之间轮换，每次都贴同一段；agent 照做即可，不需要用户再解释背景。
 
 ```
-接手「旧时光 OldTime」，把它做成商业级产品：仓库 D:\My_APP，分支 main（已推送）。
+接手「旧时光 OldTime」，把它做成商业级产品：仓库 D:\Old_time，分支 main（已推送）。
 先读 AGENTS.md、docs/WEB_STRATEGY.md 第 0 节、docs/OPTIMIZATION_LOG.md、docs/ENGINEERING.md，
 再跑 cd oldtime-web && npm run lint && npm run test:all && npm run build 确认基线全绿（单元 24 + Express/云端 43）。
 开工前先在 docs/OPTIMIZATION_LOG.md 末尾写明：接到哪一批（引用最后一批）、这批打算做什么，以及上面三条命令的实际结果——没跑就写不出来，不要跳过；
