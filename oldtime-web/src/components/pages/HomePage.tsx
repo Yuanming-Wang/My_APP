@@ -74,7 +74,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="bg-canvas text-ink">
+    <div className="aura text-ink">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
         <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-10">
           <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="旧时光，回到顶部">
@@ -111,7 +111,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 把回忆<br />做成一本书。
               </h1>
               <p className="mt-6 max-w-[420px] text-[19px] leading-[1.8] text-ink-soft">
-                选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的家庭纪念册。
+                选几张照片，写下故事，或录一段声音，做成能翻阅、能聆听、能分享、能打印的纪念册。给爸妈，给伴侣，也给自己。
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
                 <Button size="hero" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>

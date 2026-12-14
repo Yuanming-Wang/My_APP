@@ -29,7 +29,12 @@ export function StepsSection() {
   return (
     <section id="how" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-16 sm:px-10 sm:py-20" aria-labelledby="how-title">
       <Reveal>
-        <div className="grain overflow-hidden rounded-module bg-ink px-6 py-12 sm:px-12 sm:py-16 lg:px-16">
+        <div className="grain relative overflow-hidden rounded-module bg-ink px-6 py-12 sm:px-12 sm:py-16 lg:px-16">
+          {/* 两团缓慢游走的暖光：深色块因此不是一块死黑，而是有空气的暗室 */}
+          <span aria-hidden="true" className="drift pointer-events-none absolute -left-24 -top-28 size-[30rem] rounded-full bg-[radial-gradient(circle,rgba(168,135,76,0.30),transparent_66%)] blur-2xl" />
+          <span aria-hidden="true" className="drift pointer-events-none absolute -bottom-36 -right-16 size-[28rem] rounded-full bg-[radial-gradient(circle,rgba(181,84,54,0.24),transparent_66%)] blur-2xl [animation-delay:-11s]" />
+
+          <div className="relative">
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
             <div>
               <p className="numeral text-sm">怎么做</p>
@@ -42,7 +47,7 @@ export function StepsSection() {
             {STEPS.map((step, index) => {
               const Icon = step.icon
               return (
-                <li key={step.title} className="border-t border-paper/15 pt-6">
+                <li key={step.title} className="border-t border-paper/15 pt-6 transition-transform duration-500 ease-out hover:-translate-y-1">
                   <div className="flex items-center justify-between">
                     <span className="numeral font-serif text-[44px] leading-none">0{index + 1}</span>
                     <Icon size={24} strokeWidth={1.5} className="text-gold" aria-hidden="true" />
@@ -53,6 +58,7 @@ export function StepsSection() {
               )
             })}
           </ol>
+          </div>
         </div>
       </Reveal>
     </section>

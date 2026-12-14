@@ -21,9 +21,9 @@ export function SampleSpread({ onOpen }: { onOpen: () => void }) {
           <ArrowLink onClick={onOpen}>翻阅样书</ArrowLink>
         </div>
 
-        <div className="mt-10 overflow-hidden rounded-module border border-paper-line bg-paper shadow-book">
+        <div className="mt-10 overflow-hidden rounded-module border border-paper-line bg-paper shadow-book transition-transform duration-700 ease-out hover:-translate-y-1">
           <div className="relative grid md:grid-cols-2">
-            <div className="relative border-b border-paper-line bg-paper-soft md:min-h-[440px] md:border-b-0">
+            <div className="relative overflow-hidden border-b border-paper-line bg-paper-soft md:min-h-[440px] md:border-b-0">
               <img
                 src={page.mediaUrl}
                 alt={`样书第一篇《${page.chapterTitle}》的配图`}
@@ -31,7 +31,7 @@ export function SampleSpread({ onOpen }: { onOpen: () => void }) {
                 height="1050"
                 loading="lazy"
                 decoding="async"
-                className="aspect-[4/3] w-full object-cover md:absolute md:inset-0 md:size-full"
+                className="ken-burns aspect-[4/3] w-full object-cover md:absolute md:inset-0 md:size-full"
               />
               <span className="numeral absolute bottom-3 left-4 rounded-full bg-paper/90 px-2.5 py-0.5 text-sm">01</span>
             </div>
