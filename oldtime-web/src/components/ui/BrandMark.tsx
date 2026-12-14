@@ -30,7 +30,7 @@ export function BrandMark({ size = 'md', inverse = false, className }: { size?: 
         <span className={cn('pointer-events-none absolute inset-[3px] rounded-[7px] border', inverse ? 'border-ink/25' : 'border-canvas/30')} />
         <BookOpen size={current.icon} strokeWidth={1.7} />
       </span>
-      <span className={cn('font-serif font-semibold tracking-[0.16em]', inverse ? 'text-paper' : 'text-ink', current.text)}>{APP_NAME}</span>
+      <span className={cn('brand-word font-serif font-semibold tracking-[0.16em]', inverse ? 'text-paper' : 'text-ink', current.text)}>{APP_NAME}</span>
     </span>
   )
 }

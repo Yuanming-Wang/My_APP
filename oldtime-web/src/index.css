@@ -518,8 +518,8 @@ button:disabled {
   }
 
   .hero-display {
-    font-size: clamp(3.3rem, 9vw, 8.1rem);
-    font-size: clamp(3.3rem, 10.8cqw, 8.1rem);
+    font-size: clamp(min(3.3rem, 13.5vw), 9vw, 8.1rem);
+    font-size: clamp(min(3.3rem, 13.5vw), 10.8cqw, 8.1rem);
   }
 
   /* 逐字显影：从一团模糊里清楚起来，像墨渗进纸 */
@@ -543,21 +543,43 @@ button:disabled {
   }
 }
 
-/* ── 阅读器大字（批 4.25）─────────────────────────────────────────
+/* 故事正文：翻到这一篇时从一团模糊里清楚起来（批 4.27）；打印区不带这个类 */
+.ink-rise {
+  animation: ink-in 900ms var(--ease-out-expo) backwards;
+  animation-delay: 260ms;
+}
+
+/* ── 大字（批 4.25 阅读器 → 批 4.27 整站）─────────────────────────
    大字不是只把正文放大一点：根字号 16px → 20px，标题、目录、页码、封面、证书和间距一起长；
-   正文再额外加大一档（见 ReaderPage）；按钮上的字号是 px 写死的、不会跟着 rem 长，这里一并提到 21px。 */
-html.reader-large {
+   正文再额外加大一档（见 ReaderPage）。页面里写死的 px 字号不会跟着 rem 长，这里统一提到 21px。 */
+html.large-text {
   font-size: 125%;
 }
 
-html.reader-large .reader-screen button {
+html.large-text .reader-screen button,
+html.large-text .text-\[13px\],
+html.large-text .text-\[15px\],
+html.large-text .text-\[16px\],
+html.large-text .text-\[17px\],
+html.large-text .text-\[18px\],
+html.large-text .text-\[19px\] {
   font-size: 1.0625rem;
+}
+
+html.large-text .text-\[12px\],
+html.large-text .text-\[14px\] {
+  font-size: 1rem;
 }
 
 /* 手机上大字模式的工具栏会换行到三排，吸顶会吃掉两成屏幕：改成不吸顶，把地方让给正文 */
 @media (max-width: 639px) {
-  html.reader-large .reader-screen > header {
+  html.large-text .reader-screen > header {
     position: static;
+  }
+
+  /* 顶栏放不下印章 + 字标 + 登录 + 按钮四样：字标只留印章 */
+  html.large-text .brand-word {
+    display: none;
   }
 }
 

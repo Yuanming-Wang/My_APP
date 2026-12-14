@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
 import { ROUTES } from '../../lib/constants'
+import { isLargeText, saveLargeText } from '../../lib/largeText'
 import { useStore } from '../../hooks/useStore'
 import { pinBookForOffline } from '../../lib/offline'
 import { BookEditor } from '../books/BookEditor'
@@ -140,7 +141,7 @@ function Chapter({ page, large, printable = false }: { page: BookPage; large?: b
         </div>
         <h1 className={`mt-3 break-words font-serif font-semibold leading-snug text-paper-ink ${large ? 'text-[2.25rem] sm:text-[2.75rem]' : 'text-3xl sm:text-4xl'}`}>{page.chapterTitle}</h1>
         {(page.polishedStory || page.rawStory) && (
-          <p className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${large ? 'text-[1.375rem] sm:text-[1.625rem]' : 'text-xl'}`}>
+          <p key={page.pageIndex} className={`mt-5 whitespace-pre-wrap break-words font-serif leading-[1.9] text-paper-ink/85 ${printable ? '' : 'ink-rise'} ${large ? 'text-[1.375rem] sm:text-[1.625rem]' : 'text-xl'}`}>
             {page.polishedStory || page.rawStory}
           </p>
         )}
@@ -196,13 +197,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
   const [listenAt, setListenAt] = useState<number | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   // 大字偏好持久化：老人打开一次后，下次进来仍然是大字
-  const [large, setLarge] = useState(() => {
-    try {
-      return localStorage.getItem('oldtime-large-text') === '1'
-    } catch {
-      return false
-    }
-  })
+  const [large, setLarge] = useState(isLargeText)
   const [fullscreen, setFullscreen] = useState(false)
   const [editor, setEditor] = useState(false)
   const [printing, setPrinting] = useState(false)
@@ -295,22 +290,12 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
   const showToast = useStore((state) => state.showToast)
   const setLargeText = useCallback((next: boolean) => {
     setLarge(next)
-    try {
-      localStorage.setItem('oldtime-large-text', next ? '1' : '0')
-    } catch {
-      /* 隐私模式写入失败时仅本次生效 */
-    }
+    saveLargeText(next)
     showToast(next ? '已换成大字' : '已换回标准字号')
   }, [showToast])
 
   // 大字模式：整页文字一起放大。标题、目录、页码、封面、证书和间距都是 rem 尺寸，
-  // 根字号从 16px 提到 20px，它们就一起长；离开阅读器或关掉大字时还原。
-  useEffect(() => {
-    if (!large) return
-    const root = document.documentElement
-    root.classList.add('reader-large')
-    return () => root.classList.remove('reader-large')
-  }, [large])
+  // 大字整站生效：启动时已按偏好挂上 html.large-text，这里只管开关。
 
   // 触屏左右滑动翻页（原生指针事件；纵向滚动与媒体控件不拦截）
   const onSwipeStart = (event: ReactPointerEvent) => {

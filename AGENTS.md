@@ -126,6 +126,7 @@ npm run maintenance -- --book-days=30 --asset-days=7  # 清理回收站书籍和
 - 全站次级入口统一用 `ArrowLink`（文字 + 细线圆圈箭头），主操作才用实心按钮
 - 单一信号色：陶土红 `#B55436`，只用于短线、步骤编号、声波、焦点；危险色 `#B3261E`
 - 图标统一用 `lucide-react`，禁止 emoji 当图标
+- 大字模式（`html.large-text`，偏好存 localStorage `oldtime-large-text`）整站生效：根字号 20px；写死的 13–19px 字号统一提到 21.25px、12/14px 提到 20px；手机顶栏字标只留印章。新增写死 px 的小字号时要加进 `index.css` 的 `html.large-text` 规则，否则大字模式下不会跟着放大
 - 主按钮深棕底米白字、12–14px 圆角；次按钮用文字下划线
 - 禁止冷黑背景、渐变文字、发光 3D 渲染、英文全大写小标签、全屏照片压暗
 

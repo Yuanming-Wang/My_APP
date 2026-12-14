@@ -6,6 +6,7 @@ import { useStore } from '../../hooks/useStore'
 import { useAuthUser } from '../../hooks/useAuth'
 import { booksApi } from '../../lib/api'
 import { ROUTES } from '../../lib/constants'
+import { isLargeText, saveLargeText } from '../../lib/largeText'
 import { DEMO_BOOK } from '../../lib/demo'
 import type { Book } from '../../types'
 import { BookTrash } from '../books/BookTrash'
@@ -54,6 +55,13 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
   const hasDraft = useStore((state) => Boolean(state.draftMedia.length || state.ownerName.trim()))
   const showToast = useStore((state) => state.showToast)
   const { data: user } = useAuthUser()
+  const [large, setLarge] = useState(isLargeText)
+  const toggleLarge = () => {
+    const next = !large
+    setLarge(next)
+    saveLargeText(next)
+    showToast(next ? '已换成大字' : '已换回标准字号')
+  }
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [trashOpen, setTrashOpen] = useState(false)
@@ -156,7 +164,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             <button
               type="button"
               onClick={() => onNavigate(ROUTES.ACCOUNT)}
-              className={`min-h-11 px-1 text-[16px] font-medium transition-colors md:hidden ${
+              className={`min-h-11 whitespace-nowrap px-1 text-[16px] font-medium transition-colors md:hidden ${
                 scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
               }`}
             >
@@ -205,6 +213,9 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 <div className="rise mt-9 flex flex-wrap items-center gap-x-8 gap-y-4" style={{ '--delay': '1040ms' } as CSSProperties}>
                   <Button size="hero" className="bg-paper text-ink hover:bg-paper/90" onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
                   <ArrowLink onClick={openDemo} className="text-paper/85 hover:text-paper">翻阅样书</ArrowLink>
+                  <button type="button" aria-pressed={large} onClick={toggleLarge} className="min-h-11 text-[17px] font-medium text-paper/85 underline decoration-paper/40 underline-offset-4 transition-colors hover:text-paper">
+                    {large ? '换回标准字号' : '字太小？换成大字'}
+                  </button>
                 </div>
                 <ul className="rise mt-10 flex flex-wrap gap-x-9 gap-y-2 border-t border-paper/15 pt-6 text-[16px] text-paper/65" style={{ '--delay': '1180ms' } as CSSProperties}>
                   {HIGHLIGHTS.map((item) => (
