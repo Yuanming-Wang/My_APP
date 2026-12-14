@@ -259,13 +259,14 @@ ls oldtime-web/dist-sites/assets/ | grep -E '^index-'
 2. 切过去后重新发现：`gcu.listApps()` 找 `com.qodercn.app`（`isRunning: true`）→ `gcu.listWindows('com.qodercn.app')` 拿窗口 id → `app = await gcu.getApp('com.qodercn.app', {windowId: id})`。
 3. 先 `app.getState({screenshot: true})` 确认：顶部会话名是「Bot」、底部输入框写着「有什么想发给 Bot?」。`gcu.listApps()` 能直接看到 Qoder CN 在运行就不用切桌面。写入指令的可靠组合（2026-12-14 22:23 第四次发布实测）：`app.setValue(输入框 index, 指令)` → `app.click(输入框 index)` → `app.typeText(' ')` → `app.getState()` 确认「发送消息」不再 disabled → `app.click(发送消息 index)`。按坐标点输入框再 `paste` 这次没落字（输入框还是空的）；`setValue` 单独用按钮也不亮，必须再敲一个空格触发 onChange。
 4. 屏幕共享可能随时被暂停（`CU_PAUSED: Wait for explicit user resume`），暂停期间所有 gcu 调用都失败；不要绕过它，等用户恢复。
-5. 发送后不要盯着会话等回话：后台轮询线上入口哈希，和本地 `dist-sites/assets/index-*.js` 一致就是成功。
+5. 发送后不要盯着会话等回话：后台轮询线上入口哈希，和本地 `dist-sites/assets/index-*.js` 一致就是成功。轮询间隔 ≥60 秒（站点有当日访问配额，耗尽后全站 429）。
 
 ### 验证线上时的两个已知假象（别当成缺陷）
 
 - **无头 Chrome 访问接口会 403。** 网关按 User-Agent 拦截自动化工具，响应头带 `x-blocked-reason: Bot detected`、正文 `{"code":"BOT_DETECTED"}`。同一请求换成正常浏览器 UA 就是 200。截图里出现「书架暂时无法同步」通常是这个原因，不是线上故障。
 - **`loading="lazy"` 的图片在无头整页截图里可能是空白。** 截图前先把页面逐屏滚到底再截，或者用 CDP 检查 `img.complete && naturalWidth > 0`，别凭截图下结论。
 - **脚本直接 POST 线上接口会 403。** 网关校验 `Origin`：不带或带错会返回 `{"code":"sites_gateway_origin_forbidden"}`，GET 不受影响。验证线上写接口时要带站点自己的 `Origin` 和浏览器 UA。
+- **站点有当日访问配额，耗尽后全站 429。** 响应是 `{"code":"sites_daily_pv_quota_exceeded"}`，次日 08:00（北京时间）重置；重置前所有人打开站点都只看到限流提示，线上核对做不了。2026-12-15 凌晨第五次发布后耗尽过一次（轮询脚本每 20 秒一次、Bot 自己的核对、实测脚本加起来不到 150 次请求，具体配额未知）。轮询间隔不要短于 60 秒，核对尽量一次做完。
 
 ## 交接指令（切换 agent 时直接复制这一段）
 
