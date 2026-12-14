@@ -1222,3 +1222,25 @@
 没验证的部分：真实手机上的长按手感、iOS Safari 的麦克风权限流程。
 
 还剩什么：批 4.21–4.23 攒在一起，尚未发版；功能补齐里还差协作的实时状态与通知、留言、3 套主题、BGM；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上验证。
+
+### 发版记录：批 4.21–4.23 合成一大版上线（2026-12-14 19:34）
+
+发布内容：批 4.21（发到微信）、4.22（首页两处修整）、4.23（按住说话），提交链 `28ab2d6` → `07dc7ea` → `ec4c19d`，发的是 `ec4c19d`。
+
+怎么发的：工作区干净、HEAD 就是 `ec4c19d`；`npm run build:sites` 的入口是 `assets/index-CtpKGZOc.js`（预算六项全 ✓）。19:31 把 `AGENTS.md` 里的最小指令发进 Qoder CN 的「Bot」会话（一条，不追问），同时后台挂 `.workbuddy/tmp/poll-live.ps1 -Expect index-CtpKGZOc.js`。Bot 只回了一句「收到，这就让它把 main 当前提交发布到 oldtime-memoir，发完核对线上入口再给你站点地址和 action id。」，19:34 线上入口从 `index-C33C72ww.js` 变成 `index-CtpKGZOc.js`。
+
+怎么确认成功（不看 action id）：
+
+- 线上 `index.html` 引用 `assets/index-CtpKGZOc.js` + `assets/index-D1iYn0cg.css`。
+- 线上首页引用的 4 个 JS/CSS（入口、样式、`rolldown-runtime-jpDsebLB.js`、`vendor-DENlT763.js`）逐个下载，和本地 `dist-sites/assets/` 比 SHA-256：4/4 一致（`.workbuddy/tmp/verify-live.ps1`）。
+- 线上分享卡片路由已经生效：`/functions/v1/app/s/short` 返回 404 页面「这个链接已经打不开了」；`/api/s/short` 404（不转发，正常）；`/share-card.jpg` 200。
+- 线上 `/api/openapi.json` 返回 404 是正常的——这个接口只有 Express 版有。
+
+这次踩到的坑（写给下一个 agent）：
+
+1. 这次桌面操控给的是 `computer_use_tool`（`import seed_computer_use as cu`，plane `cu`），既不是 `agent-desktop` CLI 也不是 gcu。坐标是整屏 0–1000 相对值；`cu.click(x, y)` + `cu.set_clipboard(text)` + `cu.hotkey('ctrl', 'v')` 放在同一次调用里做完「点输入框 → 粘贴」，再 `cu.screenshot()` 确认输入框里有字、发送按钮亮起，然后点发送。
+2. 每次调用都是新的 Python 进程，发版前要重新截图换算坐标：1920×1080 的截图上输入框约在像素 (1545, 475)、发送按钮约在 (1851, 475)，换算成相对坐标约 (805, 440) 和 (964, 440)；窗口挪过位置就失效。
+3. 这次屏幕共享没有被暂停，一路正常。
+4. 发版期间没有动仓库。
+
+还剩什么：功能补齐里还差协作的实时状态与通知、留言、3 套主题、BGM；隐私说明没有联系方式；线上 TLS 私钥轮换、备份、`maintenance` 定时化仍未处理；批 4.20 的离线路径没有在真实站点上断网验证过；批 4.21 的分享卡片在真实微信里的样子、爬虫抓不抓得到图没有验证；批 4.22、4.23 没有在真实手机上看过。
