@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BookOpen, CheckCircle2 } from 'lucide-react'
 import { PageContainer } from '../layout/PageContainer'
+import { PageHeader } from '../layout/PageHeader'
 import { TopBar } from '../layout/TopBar'
 import { ArrowLink } from '../ui/ArrowLink'
 import { BookMock } from '../ui/BookMock'
@@ -349,9 +350,8 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-6 sm:px-10 sm:pt-10" aria-labelledby="collaborate-title">
-      <h1 id="collaborate-title" className="break-words font-serif text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-tight">一起写「{draft.owner_name}」的故事</h1>
-      <p className="mt-2 text-lg text-ink-soft sm:mt-3">可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。</p>
+    <section className="mx-auto w-full max-w-[1020px] px-5 pb-16 pt-6 sm:px-10 sm:pt-10">
+      <PageHeader label="家人协作" title={`一起写「${draft.owner_name}」的故事`} description="可以先存下写好的文字。准备好了，再把这些照片和回忆做成一本书。" />
       <ol className="mt-6 space-y-4 sm:mt-7">
         {changed.map((photo, index) => {
           const isBlocked = photo.id in blocked
@@ -359,12 +359,12 @@ function CollaborationEditor({ draft }: { draft: Draft }) {
           const hasConflict = isBlocked || isStale
           return (
             <li
-              className={`grid overflow-hidden rounded-2xl border bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr] ${hasConflict ? 'border-signal' : 'border-line'}`}
+              className={`grid overflow-hidden rounded-card border bg-surface shadow-card sm:grid-cols-[minmax(160px,1fr)_2fr] ${hasConflict ? 'border-signal' : 'border-line'}`}
               key={photo.id}
             >
-              <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="aspect-[16/10] h-full w-full bg-moss-soft object-contain sm:aspect-auto" loading="lazy" decoding="async" />
+              <img src={photo.image_url} alt={`第 ${index + 1} 张回忆照片`} className="develop aspect-[16/10] h-full w-full bg-canvas-deep object-contain sm:aspect-auto" loading="lazy" decoding="async" />
               <div className="p-5 sm:p-6">
-                <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-moss">第 {index + 1} 张照片</label>
+                <label htmlFor={`story-${photo.id}`} className="block font-serif text-xl font-semibold text-ink">第 {index + 1} 张照片</label>
                 <textarea id={`story-${photo.id}`} value={photo.story} maxLength={MAX_STORY_LENGTH} onChange={(event) => startEdit(photo.id, event.target.value)} disabled={completing} className="input mt-3 min-h-32" placeholder="照片里是谁？那天发生了什么？" />
                 <p className="mt-1 text-right text-base text-ink-soft">{photo.story.length} / {MAX_STORY_LENGTH}</p>
                 {/* 冲突就摆在这张照片旁边：老人不用去猜「哪一张」和「去哪选」 */}
@@ -425,13 +425,13 @@ function FinishedBook({ draft, book }: { draft: Draft; book?: FinishedBook | nul
 
   return (
     <section className="mx-auto w-full max-w-[1020px] px-5 pb-20 pt-6 sm:px-10 sm:pt-12">
-      <div className="grid items-center gap-7 rounded-[28px] border border-line bg-surface p-5 sm:p-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14 lg:p-12">
-        <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px]">
-          <BookMock coverUrl={coverUrl} title={title} caption="家庭纪念册" className="w-full max-w-[200px] sm:max-w-[224px]" />
+      <div className="grid items-center gap-7 rounded-module border border-line bg-surface p-5 sm:p-10 lg:grid-cols-[0.8fr_1fr] lg:gap-14 lg:p-12">
+        <div className="grain grain-dark relative grid min-h-[264px] place-items-center overflow-hidden rounded-module bg-stage p-6 sm:min-h-[340px]">
+          <BookMock coverUrl={coverUrl} title={title} caption="家庭纪念册" className="w-full max-w-[200px] sm:max-w-[224px]" delayMs={260} />
         </div>
         <div>
-          <p className="inline-flex items-center gap-2 text-moss">
-            <CheckCircle2 size={22} strokeWidth={1.8} aria-hidden="true" />
+          <p className="inline-flex items-center gap-2 text-ink-soft">
+            <CheckCircle2 size={22} strokeWidth={1.8} aria-hidden="true" className="text-gold" />
             <span className="text-base">已经装订好</span>
           </p>
           <h1 className="mt-3 font-serif text-[clamp(2rem,4.4vw,3rem)] font-semibold leading-tight text-ink">纪念册已做好</h1>
@@ -491,7 +491,7 @@ export function CollaboratePage() {
   return (
     <PageContainer noBottomPadding>
       <TopBar title="家人协作" brand />
-      {draft.isPending && <p role="status" className="mx-auto p-12 text-moss">正在打开协作草稿…</p>}
+      {draft.isPending && <p role="status" className="mx-auto p-12 text-ink-soft">正在打开协作草稿…</p>}
       {draft.isError && <ErrorState title="无法打开协作草稿" message={draft.error.message} onRetry={() => void draft.refetch()} />}
       {draft.data?.status === 'pending' && <CollaborationEditor key={draftId} draft={draft.data} />}
       {draft.data?.status === 'expired' && <ErrorState title="协作链接已过期" message="请家人重新发送一份邀请。" />}

@@ -1,6 +1,6 @@
 import { TopBar } from '../layout/TopBar'
 import { PageContainer } from '../layout/PageContainer'
-import { BrandMark } from '../ui/BrandMark'
+import { PageHeader } from '../layout/PageHeader'
 import { ROUTES } from '../../lib/constants'
 
 interface Section {
@@ -65,14 +65,8 @@ export function TermsPage({ onNavigate }: { onNavigate: (route: string) => void 
     <PageContainer>
       <TopBar title="使用条款" brand onBack={() => onNavigate(ROUTES.HOME)} />
 
-      <article className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-8 sm:px-10 sm:pt-14">
-        <header className="border-b border-line pb-8">
-          <BrandMark size="sm" />
-          <h1 className="mt-5 font-serif text-4xl font-medium leading-tight text-ink sm:text-5xl">使用条款</h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            用几句话说明你能做什么、需要注意什么。
-          </p>
-        </header>
+      <article className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-6 sm:px-10 sm:pt-10">
+        <PageHeader label="旧时光 · 使用条款" title="使用条款" description="用几句话说明你能做什么、需要注意什么。" className="mb-10" />
 
         <div className="mt-10 space-y-10">
           {SECTIONS.map((section) => (

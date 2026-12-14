@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Headphones, List, Maximize2, Minimize2, Pencil, Printer, Share2, Type, Volume2, WifiOff } from 'lucide-react'
 import type { Book, BookPage } from '../../types'
@@ -21,39 +21,44 @@ import { Button } from '../ui/Button'
 function Cover({ book, printable = false, onStart }: { book: Book; printable?: boolean; onStart?: () => void }) {
   if (!printable) {
     return (
-      <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] lg:gap-14">
+      /* 封面页和首页首屏是同一个场景：册子站在暖深棕的舞台上。打开一本书，就该像走进一间展厅 */
+      <section className="grain grain-dark relative overflow-hidden rounded-module bg-stage px-6 py-10 text-paper sm:px-10 sm:py-14 lg:grid lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:px-14 lg:py-16">
         <BookMock
           coverUrl={book.coverImageUrl}
           title={book.title}
           caption={book.isDemo ? '家庭纪念册 · 样书' : '家庭纪念册'}
-          className="mx-auto w-full max-w-[320px]"
+          className="mx-auto w-full max-w-[300px]"
+          delayMs={160}
         />
-        <div>
-          <p className="numeral text-sm">{book.archiveNo || (book.isDemo ? '样书' : '家庭纪念册')}</p>
-          <h1 className="mt-3 break-words font-serif text-[clamp(2.2rem,4.4vw,3.4rem)] font-semibold leading-tight tracking-tight text-ink">{book.title}</h1>
-          {book.subtitle && <p className="mt-4 text-lg leading-relaxed text-ink-soft">{book.subtitle}</p>}
-          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5 text-base">
+        <div className="mt-10 lg:mt-0">
+          <p className="rise flex items-center gap-4 text-sm tracking-[0.3em] text-stage-gold">
+            <span aria-hidden="true" className="draw-line h-px w-10 bg-stage-gold opacity-70" />
+            {book.archiveNo || (book.isDemo ? '样书' : '家庭纪念册')}
+          </p>
+          <h1 className="mt-5 text-balance break-words font-serif text-[clamp(2.2rem,4.4vw,3.4rem)] font-semibold leading-tight tracking-tight text-paper">{book.title}</h1>
+          {book.subtitle && <p className="rise mt-4 text-lg leading-relaxed text-paper/75" style={{ '--delay': '240ms' } as CSSProperties}>{book.subtitle}</p>}
+          <dl className="rise mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-paper/15 pt-5 text-base" style={{ '--delay': '360ms' } as CSSProperties}>
             {/* 书名就是那件事时不再重复一遍；旧书（书名是「家的温度」这类）才显示珍藏人 */}
             {book.ownerName && book.ownerName !== book.title && (
               <div>
-                <dt className="text-ink-muted">珍藏</dt>
-                <dd className="mt-1 break-words text-ink">{book.ownerName}</dd>
+                <dt className="text-paper/60">珍藏</dt>
+                <dd className="mt-1 break-words text-paper">{book.ownerName}</dd>
               </div>
             )}
             <div>
-              <dt className="text-ink-muted">篇幅</dt>
-              <dd className="mt-1 text-ink">{book.pages.length} 篇</dd>
+              <dt className="text-paper/60">篇幅</dt>
+              <dd className="mt-1 text-paper">{book.pages.length} 篇</dd>
             </div>
             {book.archiveNo && (
               <div>
-                <dt className="text-ink-muted">编号</dt>
-                <dd className="mt-1 break-words text-ink">{book.archiveNo}</dd>
+                <dt className="text-paper/60">编号</dt>
+                <dd className="mt-1 break-words text-paper">{book.archiveNo}</dd>
               </div>
             )}
           </dl>
           {onStart && book.pages.length > 0 && (
-            <div className="mt-9">
-              <Button size="lg" onClick={onStart}>开始翻阅</Button>
+            <div className="rise mt-9" style={{ '--delay': '480ms' } as CSSProperties}>
+              <Button size="lg" className="bg-paper text-ink hover:bg-paper/90" onClick={onStart}>开始翻阅</Button>
             </div>
           )}
         </div>
@@ -86,7 +91,9 @@ function Chapter({ page, large, printable = false }: { page: BookPage; large?: b
   // 屏幕上：照片四周留纸边、压一道细线，像贴在书页上的一张照片；打印时保持满幅更好排
   const frame = printable ? '' : 'px-3 pt-3 sm:px-6 sm:pt-6'
   return (
-    <article className="overflow-hidden rounded-card bg-paper shadow-page">
+    <article className="relative overflow-hidden rounded-card bg-paper shadow-page">
+      {/* 书脊一侧的压暗：单张纸页也要看得出它是从一本书里翻出来的 */}
+      {!printable && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-ink/[0.07] to-transparent" />}
       {page.mediaType === 'video' && !printable ? (
         <div className={frame}>
           <BookVideo src={page.mediaUrl} poster={page.thumbnailUrl} className="mx-auto max-h-[560px] w-full rounded-[4px] bg-paper-soft object-contain" fallbackClassName="mx-auto min-h-56 w-full" />
@@ -140,15 +147,16 @@ function Certificate({ book }: { book: Book }) {
         <div className="flex min-h-[420px] flex-col items-center justify-center border border-paper-line px-6 py-12 text-center sm:px-12 sm:py-16">
           <span
             aria-hidden="true"
-            className="relative grid size-12 place-items-center rounded-[10px] bg-ink text-paper print:hidden"
+            className="stamp relative grid size-12 place-items-center rounded-[10px] bg-signal text-paper print:hidden"
+            style={{ '--delay': '420ms' } as CSSProperties}
           >
             <span className="pointer-events-none absolute inset-[3px] rounded-[7px] border border-paper/30" />
             <BookOpen size={22} strokeWidth={1.7} />
           </span>
           <p className="mt-5 text-sm font-medium tracking-[0.32em] text-paper-accent">旧时光</p>
           <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[0.08em] text-paper-ink sm:text-[42px]">收藏证书</h1>
-          <span aria-hidden="true" className="mt-6 h-px w-16 bg-paper-accent/50" />
-          <p className="mx-auto mt-7 max-w-lg break-words font-serif text-2xl text-paper-ink sm:text-[28px]">《{book.title}》</p>
+          <span aria-hidden="true" className="draw-line draw-line-center mt-6 h-px w-16 bg-paper-accent/50" style={{ '--delay': '620ms' } as CSSProperties} />
+          <p className="mx-auto mt-7 max-w-lg text-balance break-words font-serif text-2xl text-paper-ink sm:text-[28px]">《{book.title}》</p>
           <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">{book.certificateText || '用一本书收藏照片、故事和记忆，留给家人慢慢翻看。'}</p>
           {book.ownerName && book.ownerName !== book.title && <p className="mt-7 text-base text-paper-ink">{book.ownerName} 珍藏</p>}
           {meta.length > 0 && <p className="mt-2 text-sm tabular-nums tracking-[0.12em] text-paper-accent">{meta.join(' · ')}</p>}
@@ -348,6 +356,8 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
     <div className="min-h-screen bg-canvas text-ink">
       <div className="reader-screen">
         <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md">
+          {/* 阅读进度线：翻到第几页，线就走到第几成（和首页顶部的进度线同一族） */}
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gold transition-transform duration-500 ease-out" style={{ transform: `scaleX(${(index + 1) / (last + 1)})` }} />
           {/* 窄屏（≤412px）工具按钮换行而不是被挤出屏幕：老人手机上也都能点到 */}
           <div className="mx-auto flex min-h-16 max-w-[1180px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 sm:px-8">
             <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-medium text-moss transition-colors hover:text-ink" onClick={() => onNavigate(ROUTES.HOME)}>

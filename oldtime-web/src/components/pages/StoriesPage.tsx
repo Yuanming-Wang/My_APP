@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Film, Users } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { PageContainer } from '../layout/PageContainer'
+import { PageHeader } from '../layout/PageHeader'
 import { TopBar } from '../layout/TopBar'
 import { StepRail } from '../layout/StepRail'
 import { Button } from '../ui/Button'
@@ -32,10 +33,7 @@ export function StoriesPage({ onNavigate }: { onNavigate: (v: string) => void })
       <div className="mx-auto w-full max-w-6xl flex-1 px-5 pb-48 pt-6 sm:px-10 sm:pb-32 sm:pt-10">
         <StepRail current={2} />
 
-        <header className="mb-7 mt-9 sm:mb-9 sm:mt-12">
-          <h1 className="font-serif text-4xl leading-tight text-ink sm:text-5xl">讲讲画面里的故事</h1>
-          <p className="mt-3 text-base leading-relaxed text-ink-soft sm:text-lg">写几句，录下自己的声音，或直接把画面留在书里。</p>
-        </header>
+        <PageHeader label="第 2 步 · 写故事" title="讲讲画面里的故事" description="写几句，录下自己的声音，或直接把画面留在书里。" className="mb-8" />
 
         {current && ownerName.trim() ? (
           <>

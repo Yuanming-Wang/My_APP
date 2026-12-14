@@ -2,6 +2,8 @@
  * 构建期性能预算门禁：gzip 后的 JS 体积超过阈值就让构建失败。
  * 起因：批 2.4 发现 framer-motion 悄悄挤进首屏必经路径（+40KB gz），当时没有任何自动化防线。
  * 阈值 = 2026-12-14 基线（index 43 / vendor 57 / 全部 138）上浮约 15%，给正常迭代留余量。
+ * 批 4.19（内页视觉统一：统一页头、步骤条、入场动效）让全部 JS 合计到 160.1KB，确认收益后把 total 上调到 168；
+ * 首屏必经（entry + vendor + runtime）没有变化，仍是 104.5KB / 115KB。
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +16,7 @@ const BUDGETS = {
   runtime: 5, // rolldown-runtime-*.js
   initial: 115, // 首屏必经（entry + vendor + runtime）
   lazyMax: 15, // 单个按需加载块上限
-  total: 160, // 全部 JS 合计
+  total: 168, // 全部 JS 合计
 }
 
 if (!existsSync(DIR)) {

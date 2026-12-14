@@ -26,12 +26,13 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
   }, [onBusyChange, recording, requesting])
 
   return (
-    <article className="overflow-hidden rounded-[24px] border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]" aria-labelledby={`${storyId}-heading`}>
-      <div className="grid min-h-[200px] place-items-center bg-soft p-4 sm:p-6 lg:min-h-[400px]">
+    <article className="rise overflow-hidden rounded-module border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]" aria-labelledby={`${storyId}-heading`}>
+      <div className="grid min-h-[200px] place-items-center bg-canvas-deep p-4 sm:p-6 lg:min-h-[400px]">
         {isVideo ? (
           <video src={media.previewUrl} poster={media.thumbnailUrl} aria-label={`第 ${index + 1} 页的视频`} controls playsInline preload="metadata" className="max-h-[420px] w-full rounded-lg object-contain" />
         ) : (
-          <img src={media.previewUrl} alt={`第 ${index + 1} 页的照片`} className="max-h-[420px] w-full rounded-lg object-contain" />
+          /* 切到这一页时照片像相纸一样显影 */
+          <img src={media.previewUrl} alt={`第 ${index + 1} 页的照片`} className="develop max-h-[420px] w-full rounded-lg object-contain" />
         )}
       </div>
 
@@ -55,9 +56,9 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
           />
         </div>
 
-        <div className="mt-5 rounded-2xl border border-line bg-moss-soft p-4">
+        <div className="mt-5 rounded-card border border-line bg-canvas-deep p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-y-1">
-            <h3 className="flex items-center gap-2 text-base font-medium text-moss"><Mic size={18} aria-hidden="true" /> 原声讲述</h3>
+            <h3 className="flex items-center gap-2 text-base font-medium text-ink"><Mic size={18} aria-hidden="true" className="text-signal" /> 原声讲述</h3>
             <p className="text-sm tabular-nums text-ink-soft">{recording ? `${seconds} / ${MAX_AUDIO_SECONDS} 秒` : `最多 ${MAX_AUDIO_SECONDS} 秒`}</p>
           </div>
           {audioUrl ? (
@@ -88,7 +89,7 @@ export function StoryCard({ media, index, onStoryChange, onAudioChange, onBusyCh
                 <div aria-hidden="true" className="min-w-[120px] flex-1">
                   <div className="h-3 overflow-hidden rounded-full bg-surface">
                     <div
-                      className="h-full rounded-full bg-moss transition-[width] duration-100 ease-out"
+                      className="h-full rounded-full bg-signal transition-[width] duration-100 ease-out"
                       style={{ width: `${Math.max(3, Math.round(level * 100))}%` }}
                     />
                   </div>

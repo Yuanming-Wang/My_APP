@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, CircleAlert, RotateCcw } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { Button } from '../ui/Button'
 import { BookMock } from '../ui/BookMock'
 import { PageContainer } from '../layout/PageContainer'
+import { PageHeader } from '../layout/PageHeader'
 import { StepRail } from '../layout/StepRail'
 import { TopBar } from '../layout/TopBar'
 import { ROUTES, TEXTS } from '../../lib/constants'
@@ -37,6 +39,7 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
   const coverUrl = cover?.thumbnailUrl || cover?.previewUrl
   const hasDraft = Boolean(cover && ownerName.trim())
   const allUploaded = hasDraft && progress === draftMedia.length
+  const status = allUploaded ? '照片、视频与录音已上传，正在保存纪念册。' : `已上传 ${progress} / ${draftMedia.length} 页的内容`
 
   return (
     <PageContainer noBottomPadding>
@@ -44,24 +47,29 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
       <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-10 sm:pt-10">
         <StepRail current={3} />
 
-        <div className="mt-9 grid items-center gap-8 rounded-[28px] border border-line bg-surface p-5 sm:p-10 lg:mt-12 lg:grid-cols-[0.85fr_1fr] lg:gap-16 lg:p-12">
-          <div className="grid min-h-[264px] place-items-center rounded-[20px] bg-moss-soft p-6 sm:min-h-[340px] lg:min-h-[400px]">
-            {/* 和首页主视觉、阅读器封面页是同一个册子：装订时看到的就是最后拿到的那本 */}
+        <PageHeader
+          label="第 3 步 · 装订成书"
+          title={error ? '暂时未能装订' : '正在装订纪念册'}
+          description={error || status}
+        />
+
+        <div className="mt-8 grid items-center gap-8 sm:mt-10 lg:grid-cols-[0.85fr_1fr] lg:gap-16">
+          {/* 册子站在深色舞台上：和首页首屏、阅读器封面是同一个场景，「装订」这件事因此有分量 */}
+          <div className="grain grain-dark relative grid min-h-[264px] place-items-center overflow-hidden rounded-module bg-stage p-6 sm:min-h-[340px] lg:min-h-[400px]">
             <BookMock
               coverUrl={coverUrl}
               title={ownerName.trim() || '你的纪念册'}
               caption="家庭纪念册"
               className="w-full max-w-[200px] sm:max-w-[224px]"
+              delayMs={260}
             />
           </div>
 
-          <div>
+          <div className="rise" style={{ '--delay': '200ms' } as CSSProperties}>
             {error ? (
               <div role="alert">
                 <CircleAlert size={29} className="mb-4 text-danger" aria-hidden="true" />
-                <h1 className="font-serif text-3xl leading-tight text-ink sm:text-4xl">暂时未能装订</h1>
-                <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">{error}</p>
-                {hasDraft && <p className="mt-2 text-base text-ink-soft">草稿还在这个页面中，可以重新装订。</p>}
+                {hasDraft && <p className="text-lg leading-relaxed text-ink-soft">草稿还在这个页面中，可以重新装订。</p>}
 
                 <div className="mt-7 flex flex-wrap gap-3">
                   {hasDraft && (
@@ -76,12 +84,12 @@ export function GeneratingPage({ onNavigate }: { onNavigate: (route: string, boo
               </div>
             ) : (
               <div>
-                <h1 className="font-serif text-3xl leading-tight text-ink sm:text-5xl">正在装订纪念册</h1>
-                <p role="status" className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">
-                  {allUploaded ? '照片、视频与录音已上传，正在保存纪念册。' : `已上传 ${progress} / ${draftMedia.length} 页的内容`}
-                </p>
-                <progress aria-label="页面上传进度" className="mt-5 h-3 w-full overflow-hidden rounded-full bg-soft accent-moss [&::-moz-progress-bar]:bg-moss [&::-webkit-progress-bar]:bg-soft [&::-webkit-progress-value]:bg-moss" max={Math.max(1, draftMedia.length)} value={progress} />
-                <p className="mt-3 text-base leading-relaxed text-ink-soft">请保持页面打开，完成后会自动打开纪念册。</p>
+                <p role="status" className="sr-only">{status}</p>
+                <progress aria-label="页面上传进度" className="h-[3px] w-full overflow-hidden rounded-full bg-line accent-ink [&::-moz-progress-bar]:bg-ink [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-ink" max={Math.max(1, draftMedia.length)} value={progress} />
+                <div className="mt-3 flex items-baseline justify-between gap-4">
+                  <p className="text-base leading-relaxed text-ink-soft">请保持页面打开，完成后会自动打开纪念册。</p>
+                  <p className="numeral shrink-0 text-sm">{progress} / {draftMedia.length}</p>
+                </div>
               </div>
             )}
           </div>

@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent, FormEvent } from 'react'
+import type { ChangeEvent, CSSProperties, DragEvent, FormEvent } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Film, Images, Plus, Trash2, Upload } from 'lucide-react'
 import { useStore } from '../../hooks/useStore'
 import { PageContainer } from '../layout/PageContainer'
+import { PageHeader } from '../layout/PageHeader'
 import { TopBar } from '../layout/TopBar'
 import { StepRail } from '../layout/StepRail'
 import { Button } from '../ui/Button'
@@ -17,7 +18,7 @@ function formatDuration(seconds: number) {
 /** 空位占位：让老人先看见「这本书会有几页」，而不是面对一片空白 */
 function EmptySlot({ index }: { index: number }) {
   return (
-    <li className="overflow-hidden rounded-2xl border border-dashed border-line-strong/70 bg-canvas/60">
+    <li className="overflow-hidden rounded-card border border-dashed border-line-strong/70 bg-canvas/60">
       <div className="grid aspect-[4/3] place-items-center text-ink-muted">
         <span className="numeral text-sm">{String(index + 1).padStart(2, '0')}</span>
       </div>
@@ -100,14 +101,9 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
       <form onSubmit={handleNext} className="mx-auto w-full max-w-6xl flex-1 px-5 pb-32 pt-6 sm:px-10 sm:pt-10">
         <StepRail current={1} />
 
-        <header className="mb-7 mt-9 sm:mb-9 sm:mt-12">
-          <h1 className="font-serif text-4xl leading-tight text-ink sm:text-5xl">从几张照片开始</h1>
-          <p className="mt-3 text-base leading-relaxed text-ink-soft sm:text-lg">
-            一张全家福、一段老录像，都能成为纪念册的一页。
-          </p>
-        </header>
+        <PageHeader label="第 1 步 · 选照片" title="从几张照片开始" description="一张全家福、一段老录像，都能成为纪念册的一页。" />
 
-        <div className="grid items-stretch gap-4 lg:grid-cols-[1.55fr_1fr]">
+        <div className="mt-8 grid items-stretch gap-4 sm:mt-10 lg:grid-cols-[1.55fr_1fr]">
           <div
             onDragOver={(event) => {
               event.preventDefault()
@@ -115,9 +111,10 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`flex flex-col rounded-[24px] border bg-surface p-3 transition-colors sm:p-4 ${
-              dragging ? 'border-moss bg-moss-soft/50' : 'border-line'
+            className={`rise flex flex-col rounded-module border bg-surface p-3 transition-colors sm:p-4 ${
+              dragging ? 'border-ink bg-soft' : 'border-line'
             }`}
+            style={{ '--delay': '120ms' } as CSSProperties}
           >
             <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFiles} />
             <button
@@ -125,9 +122,9 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
               type="button"
               disabled={busy || full}
               onClick={() => fileRef.current?.click()}
-              className="group flex min-h-[268px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-moss hover:bg-moss-soft disabled:opacity-60 lg:max-h-[320px]"
+              className="group flex min-h-[268px] w-full flex-1 flex-col items-center justify-center rounded-card border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:border-ink hover:bg-soft disabled:opacity-60 lg:max-h-[320px]"
             >
-              <span className="mb-4 grid size-14 place-items-center rounded-full bg-moss-soft text-moss transition-transform group-hover:scale-105">
+              <span className="mb-4 grid size-14 place-items-center rounded-full bg-soft text-ink-soft transition-colors group-hover:bg-ink group-hover:text-canvas">
                 {processing ? (
                   <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                 ) : dragging ? (
@@ -150,9 +147,9 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             {mediaError && <p role="alert" className="px-2 pt-3 text-base text-danger">{mediaError}</p>}
           </div>
 
-          <section aria-labelledby="cover-details" className="flex flex-col rounded-[24px] border border-line bg-moss-soft p-5 sm:p-7">
-            <h2 id="cover-details" className="flex items-center gap-2 font-serif text-xl font-semibold text-moss">
-              <BookOpen size={20} aria-hidden="true" /> 封面信息
+          <section aria-labelledby="cover-details" className="rise flex flex-col rounded-module border border-line bg-surface p-5 sm:p-7" style={{ '--delay': '220ms' } as CSSProperties}>
+            <h2 id="cover-details" className="flex items-center gap-2 font-serif text-xl font-semibold text-ink">
+              <BookOpen size={20} aria-hidden="true" className="text-gold" /> 封面信息
             </h2>
             <label htmlFor="draft-owner" className="mt-5 block text-base font-medium text-ink">这是什么时候的什么事？</label>
             <input
@@ -211,10 +208,11 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             {draftMedia.map((item, index) => {
               const label = `第 ${index + 1} 项${item.type === 'video' ? '视频' : '照片'}`
               return (
-                <li key={item.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+                <li key={item.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
                   <div className="relative aspect-[4/3] overflow-hidden bg-soft">
-                    <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="size-full object-cover" decoding="async" />
-                    {index === 0 && <span className="absolute left-2 top-2 rounded-md bg-moss px-2.5 py-1 text-sm font-medium text-surface">封面</span>}
+                    {/* 新加进来的照片像相纸一样显影：每加一张都有一次「出来了」的反馈 */}
+                    <img src={item.thumbnailUrl || item.previewUrl} alt={label} className="develop size-full object-cover" decoding="async" />
+                    {index === 0 && <span className="absolute left-2 top-2 rounded-md bg-ink px-2.5 py-1 text-sm font-medium text-canvas">封面</span>}
                     {item.type === 'video' && (
                       <span className="absolute bottom-2 right-2 flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-2 tabular-nums text-ink">
                         <Film size={16} aria-hidden="true" />
@@ -225,8 +223,8 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                   <div className="flex flex-wrap items-center justify-between px-1.5 py-1">
                     <span className="px-1.5 text-sm font-medium tabular-nums text-ink-soft">第 {index + 1} 页</span>
                     <div className="flex items-center">
-                      <button type="button" aria-label={`前移${label}`} title="前移" disabled={busy || index === 0} onClick={() => moveMedia(item.id, -1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
-                      <button type="button" aria-label={`后移${label}`} title="后移" disabled={busy || index === draftMedia.length - 1} onClick={() => moveMedia(item.id, 1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-moss-soft hover:text-moss disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`前移${label}`} title="前移" disabled={busy || index === 0} onClick={() => moveMedia(item.id, -1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-soft hover:text-ink disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`后移${label}`} title="后移" disabled={busy || index === draftMedia.length - 1} onClick={() => moveMedia(item.id, 1)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-soft hover:text-ink disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
                       <button type="button" aria-label={`移除${label}`} title="移除" disabled={busy} onClick={() => setDeleteId(item.id)} className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-danger-soft hover:text-danger disabled:opacity-30"><Trash2 size={17} aria-hidden="true" /></button>
                     </div>
                   </div>

@@ -1,6 +1,6 @@
 import { TopBar } from '../layout/TopBar'
 import { PageContainer } from '../layout/PageContainer'
-import { BrandMark } from '../ui/BrandMark'
+import { PageHeader } from '../layout/PageHeader'
 import { ROUTES } from '../../lib/constants'
 
 interface Section {
@@ -67,14 +67,8 @@ export function PrivacyPage({ onNavigate }: { onNavigate: (route: string) => voi
     <PageContainer>
       <TopBar title="隐私说明" brand onBack={() => onNavigate(ROUTES.HOME)} />
 
-      <article className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-8 sm:px-10 sm:pt-14">
-        <header className="border-b border-line pb-8">
-          <BrandMark size="sm" />
-          <h1 className="mt-5 font-serif text-4xl font-medium leading-tight text-ink sm:text-5xl">隐私说明</h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            照片和录音只用来制作你自己的纪念册。下面写清楚我们保存什么、不保存什么、保留多久。
-          </p>
-        </header>
+      <article className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-6 sm:px-10 sm:pt-10">
+        <PageHeader label="旧时光 · 隐私说明" title="隐私说明" description="照片和录音只用来制作你自己的纪念册。下面写清楚我们保存什么、不保存什么、保留多久。" className="mb-10" />
 
         <div className="mt-10 space-y-10">
           {SECTIONS.map((section) => (
