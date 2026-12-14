@@ -53,8 +53,8 @@
 
 ## 二、当前真实状态（2026-12-14）
 
-- 仓库 `D:\Old_time`，分支 `main`（`codex/oldtime-redesign` 早已快进合并，不要再用）。
-- 仓库 2026-12-15 改名：GitHub `Yuanming-Wang/Old_time`、本地目录 `D:\Old_time`；旧地址 301 跳新地址，`origin` 已指向新地址。
+- 仓库 `D:\My_APP`，分支 `main`（`codex/oldtime-redesign` 早已快进合并，不要再用）。
+- GitHub 仓库 2026-12-15 改名为 `Yuanming-Wang/Old_time`（旧地址 301 跳新地址，`origin` 已指向新地址）。**本地目录还是 `D:\My_APP`**：改名时目录被程序占用，没改成；改名后要把本文件、AGENTS.md、docs/ENGINEERING.md 里的路径一起换掉。
 - **线上已是批 4.27**（入口 `index-9BIePhUf.js`，提交 `5d40148`，2026-12-15 00:57 发布）。平台侧记录：`index.html` 与本地 `dist-sites/index.html` 逐字节一致，引用 `/assets/index-9BIePhUf.js`。**线上实测核对没做成**：发布后站点当日访问配额耗尽（429），08:00（北京时间）重置后要补核一遍（入口哈希、大字开关、控制台）。
 - 上一版是批 4.24–4.26 合成的一大版（入口 `index-Cqe5KUHV.js`，提交 `fc2e815`，2026-12-14 22:26 发布；线上账号表已建，线上实测注册 201、错密码 401、登录 200）。
 - **发版判定标准**：线上入口哈希必须等于本地 `oldtime-web/dist-sites/assets/index-*.js`。**不要信 Bot 报的 action id**，只信哈希。

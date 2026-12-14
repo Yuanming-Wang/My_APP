@@ -9,7 +9,7 @@
 ## 1. 当前结构
 
 ```
-D:\Old_time
+D:\My_APP
 ├── oldtime-web/                 Web 主应用（唯一开发的端）
 │   ├── src/                     React 前端
 │   │   ├── components/pages/    7 个页面文件（Home、Create、Stories、Generating、Reader、Share、Collaborate）

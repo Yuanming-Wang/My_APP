@@ -1333,7 +1333,7 @@
 
 改了什么：
 
-1. 改名：GitHub 仓库 `Yuanming-Wang/Old_time`（旧地址 301 跳转），`origin` 指向新地址；文档里的 `D:\My_APP` 全部改成 `D:\Old_time`；本地目录随后改名。
+1. 改名：GitHub 仓库 `Yuanming-Wang/Old_time`（旧地址 301 跳转），`origin` 指向新地址；文档里的路径同步更新。本地目录 `D:\My_APP` → `D:\Old_time` 没改成：目录被程序占用。
 2. 删死代码：两个没人用的 hook（`useDebounce`、`useGreeting`）、Vite 模板残留图（`react.svg`、`vite.svg`）、没被引用的 `hero.png`、`public/icons.svg`、`public/generate-icons.html`、旧的 `server/generate-icons.cjs`；`Card` 的 `CardHeader` / `CardContent`、`Skeleton` 的三个组合、`constants.ts` 里没人用的常量和 `THEMES`；`share.ts` 里没人用的 `SHARE_TOKEN_RE`。
 3. 补工程文件：`.editorconfig`、`oldtime-web/.nvmrc`、`package.json` 的 `description` / `license` / `repository` / `bugs` / `engines`、`.github/dependabot.yml`、PR 模板、两个 Issue 模板；CI 加 `permissions: contents: read` 和并发取消。
 4. README 重写：功能、截图（`docs/assets/screenshots/` 三张，本地构建实拍）、快速开始、常用命令、目录、技术栈、文档索引、版权；维护类命令不再和 AGENTS.md 重复，只留链接。
@@ -1341,4 +1341,4 @@
 
 怎么验证：`npm run lint` 干净；`npm run test:all` 全绿（单元 34 + Node 侧 50）；`npm run build`、`npm run build:sites` 通过，预算与上一版一致（全部 JS 167.3 / 168 KB）。
 
-还剩什么：没有加 `LICENSE`（选哪种许可是用户的决定，README 里写的是保留所有权利）；没有加 `SECURITY.md`（需要一个真实的私密联系方式）；没有加 Prettier（会全仓重排，diff 太大）；本日志 176KB 保留，它是 agent 之间的交接记录。
+还剩什么：没有加 `LICENSE`（选哪种许可是用户的决定，README 里写的是保留所有权利）；没有加 `SECURITY.md`（需要一个真实的私密联系方式）；没有加 Prettier（会全仓重排，diff 太大）；本日志 176KB 保留，它是 agent 之间的交接记录；本地目录改名没做成（目录被程序占用，关掉占用它的程序后一条命令就能改，改完把文档里的路径一起换掉）。
