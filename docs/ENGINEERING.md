@@ -153,7 +153,7 @@ D:\Old_time
 |---|---|
 | API 契约不统一 | 响应仍是 snake_case 直接透出；请求边界有 Zod、契约有 OpenAPI，前端靠 `src/lib/mappers.ts` 映射 |
 | 无类型边界 | 请求边界已用 Zod；`src/lib/api.ts`、`src/lib/mappers.ts` 仍有 `any` |
-| 浏览器 E2E 尚未接入 CI | 有本地验收脚本 `scripts/acceptance.mjs`（无头 Chrome 跑桌面与移动关键流程），但没挂到 `package.json` 和 CI；CI 只跑 lint、`test:all`、两套 build、audit |
+| 浏览器 E2E 尚未接入 CI | 有本地验收脚本 `scripts/acceptance.mjs`（无头 Chrome 跑桌面与移动关键流程），已挂到 `package.json`（`npm run acceptance`），但没进 CI；CI 只跑 lint、`test:all`、两套 build、audit |
 | PWA 不完整 | SW 缓存外壳、带哈希产物和最近两本书的照片录音，`/api` 其余接口不缓存；离线视频、推送缺失；线上站点的媒体会 302 到跨域签名地址，这条离线路径没有在真实站点上验证过 |
 | 两侧体积上限不一致 | 本地 Express 视频 200 MB、录音 20 MB，云端单个对象 10 MiB；前端按构建形态切换拦截值，用户体验不一致 |
 | 云端档案编号用 UTC 年 | Sites 侧 `archive_no` 按 `getUTCFullYear()` 取号，元旦 00:00–08:00（北京时间）会差一年；本地 Express 用服务器本地年 |

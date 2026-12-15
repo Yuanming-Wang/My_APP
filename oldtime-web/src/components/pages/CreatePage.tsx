@@ -178,7 +178,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             <div className="mt-6 flex flex-1 flex-col border-t border-line/70 pt-5">
               <p className="text-sm font-medium text-ink-soft">封面预览</p>
               <div className="flex flex-1 items-center justify-center py-4">
-                <div className="w-full max-w-[148px] sm:max-w-[200px]">
+                <div className="book-stage--compact w-full max-w-[148px] sm:max-w-[200px]">
                   <BookMock
                     coverUrl={cover?.thumbnailUrl || cover?.previewUrl}
                     title={ownerName.trim() || '你的纪念册'}

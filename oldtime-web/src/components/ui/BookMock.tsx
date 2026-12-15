@@ -24,6 +24,9 @@ function titleWidth(title: string) {
 }
 
 export function BookMock({ coverUrl, title, caption = '家庭纪念册', className, delayMs }: BookMockProps) {
+  const splitAt = caption.indexOf(' · ')
+  const captionMain = splitAt === -1 ? caption : caption.slice(0, splitAt)
+  const captionExtra = splitAt === -1 ? '' : caption.slice(splitAt + 3)
   return (
     <div className={cn('book-stage', className)}>
       <span aria-hidden="true" className="pointer-events-none absolute -bottom-4 left-[8%] right-[10%] h-7 rounded-full bg-ink/25 blur-xl" />
@@ -43,7 +46,10 @@ export function BookMock({ coverUrl, title, caption = '家庭纪念册', classNa
           <span aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[6px] border border-gold/55" />
           <div className="absolute inset-x-3.5 bottom-3.5 rounded-[6px] bg-paper/95 px-3.5 py-2.5 shadow-sm">
             <p className={cn('line-clamp-2 text-balance font-serif font-semibold leading-snug text-paper-ink', titleWidth(title) > 9.5 ? 'text-[14px]' : 'text-[16px]')}>{title}</p>
-            <p className="mt-0.5 text-[14px] tracking-[0.12em] text-paper-muted">{caption}</p>
+            <p className="mt-0.5 text-[14px] tracking-[0.12em] text-paper-muted">
+              {captionMain}
+              {captionExtra && <span className="book-caption-extra">{` · ${captionExtra}`}</span>}
+            </p>
           </div>
         </div>
       </div>

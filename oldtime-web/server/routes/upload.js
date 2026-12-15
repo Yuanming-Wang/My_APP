@@ -79,7 +79,7 @@ function verifyMediaContent(file, label) {
   const expected = SIGNATURES[extname(file.filename).toLowerCase()]
   const head = Buffer.alloc(16)
   const fd = openSync(file.path, 'r')
-  let bytes = 0
+  let bytes
   try {
     bytes = readSync(fd, head, 0, head.length, 0)
   } finally {

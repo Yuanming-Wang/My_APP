@@ -202,7 +202,7 @@ function sniffImage(bytes) {
 }
 
 export function application({ db, storage, BackendError }) {
-  const dbFail = (error) => {
+  const dbFail = () => {
     throw new BackendError('database_unavailable', 503)
   }
 
@@ -1207,7 +1207,7 @@ export function application({ db, storage, BackendError }) {
 
     // 分享卡片页：真实路径，爬虫能读到书名和封面
     if (segments[0] === 's' && segments.length === 2 && method === 'GET') {
-      let slug = ''
+      let slug
       try {
         slug = decodeURIComponent(segments[1])
       } catch {

@@ -26,6 +26,7 @@
     "test:unit": "vitest run",
     "test:all": "vitest run && node --test server/tests/api.test.js sites-backend/tests/function.test.mjs",
     "icons": "node scripts/generate-icons.mjs",
+    "acceptance": "node scripts/acceptance.mjs",
     "db:backup": "node server/scripts/backup.js",
     "db:restore": "node server/scripts/restore.js",
     "db:claim-legacy": "node server/scripts/claim-legacy.js",

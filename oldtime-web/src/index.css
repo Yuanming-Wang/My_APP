@@ -571,6 +571,20 @@ html.large-text .text-\[14px\] {
   font-size: 1rem;
 }
 
+/* 样书标签是大字下最挤的地方：标签只有一百多像素宽，「家庭纪念册 · 样书」放大到 20px 后放不进一行，
+   会断成「家庭纪念册 · / 样书」。大字下只留前半句——首屏旁边就是「翻阅样书」，不靠这几个字说明。 */
+html.large-text .book-caption-extra {
+  display: none;
+}
+
+/* 手机上 148px 的小册子，大字下连「家庭纪念册」五个字都放不下（会断成「家庭纪念 / 册」），长书名也会被截成三行：
+   大字下直接放到和平板一样的 200px，一行能放六个半字，两行够写十三个字的书名 */
+@media (max-width: 639px) {
+  html.large-text .book-stage--compact {
+    max-width: 200px;
+  }
+}
+
 /* Tailwind 的 text-sm（14px）跟着 rem 长，大字下只有 17.5px：眉题、页码、步骤名这些小字比标准正文还小。
    按「12、14px 一律提到 20px」的口径补上。限 screen：打印区里的 text-sm 不受影响，标准和大字印出来还是同一份。 */
 @media screen {

@@ -47,6 +47,7 @@ Vite 会把 `/api` 和 `/uploads` 请求转发给 Express。服务端环境变�
 | `npm run test:all` | 前端单元、本地 Express、云端函数三套测试 |
 | `npm run build` | 本地 Express 版构建 |
 | `npm run build:sites` | Qoder Sites 版构建，带性能预算门禁 |
+| `npm run acceptance` | 无头 Chrome 跑一遍桌面与手机关键流程，出截图和报告（需要本机有 Chrome） |
 | `npm run db:backup -- --keep=14` | 在线备份数据库并校验 |
 | `npm run maintenance` | 清理回收站书籍和过期未绑定资产 |
 

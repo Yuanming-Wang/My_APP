@@ -106,6 +106,7 @@ async function main() {
   start(chromePath, [
     '--headless=new',
     '--disable-gpu',
+    '--disable-extensions',
     '--disable-background-networking',
     '--no-first-run',
     `--remote-debugging-port=${cdpPort}`,
@@ -195,7 +196,13 @@ async function main() {
 
   await clickText('生成纪念册')
   await until(() => ev(`location.hash.includes('reader')`), '生成并进入阅读页', 240)
-  await until(() => ev(`document.querySelectorAll('img').length > 0 && [...document.querySelectorAll('img')].every((img) => img.complete)`), '书页图片加载')
+  // 书页图片是 loading="lazy"，屏幕外的不会加载：只要求非惰性图片加载完，并且至少有一张真的解码出来了
+  const pagesLoaded = () =>
+    ev(`(() => {
+      const imgs = [...document.querySelectorAll('img')];
+      return imgs.length > 0 && imgs.every((img) => img.loading === 'lazy' || img.complete) && imgs.some((img) => img.complete && img.naturalWidth > 0);
+    })()`)
+  await until(pagesLoaded, '书页图片加载')
   await wait(800)
   await snap('desktop-04-reader')
   const bookInfo = await ev(`(() => {
@@ -285,7 +292,7 @@ async function main() {
   await setValue('textarea', '移动端写下的一句话。')
   await clickText('生成纪念册')
   await until(() => ev(`location.hash.includes('reader')`), '移动生成', 240)
-  await until(() => ev(`[...document.querySelectorAll('img')].every((img) => img.complete)`), '移动书页图片')
+  await until(pagesLoaded, '移动书页图片')
   await wait(800)
   await snap('mobile-03-reader')
   const mobileOverflow = await ev(`document.documentElement.scrollWidth <= window.innerWidth + 1`)
