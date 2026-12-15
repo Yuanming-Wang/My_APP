@@ -160,6 +160,8 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             </button>
           </nav>
 
+          {/* 顶栏不放「制作纪念册」：首屏正文下面就有一个，同一屏出现两个一样的按钮是冗余。
+              往下滚想再做一本时，书架那一段有自己的入口。 */}
           <div className="flex items-center gap-1 sm:gap-3">
             <button
               type="button"
@@ -170,7 +172,6 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             >
               {user ? '账号' : '登录'}
             </button>
-            <Button size="md" className={scrolled ? undefined : 'bg-paper text-ink hover:bg-paper/90'} onClick={create}>{hasDraft ? '继续制作' : '制作纪念册'}</Button>
           </div>
         </div>
       </header>
