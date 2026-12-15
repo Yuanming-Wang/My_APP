@@ -2,14 +2,14 @@
 
 > 本文回答：**现在的代码是什么样、有哪些问题、参考了谁、技术上准备怎么改。**  
 > 本文以当前代码实现为准；[PRODUCT.md](PRODUCT.md) 是原始目标，不代表已经实现，差异见第 3.1 节。  
-> 产品目标见 [WEB_STRATEGY.md](WEB_STRATEGY.md)，视觉规范见 [DESIGN.md](DESIGN.md)；每批加固改了什么、怎么验证、还剩什么，见 [OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md)。
+> 产品目标见 [WEB_STRATEGY.md](WEB_STRATEGY.md)，视觉规范见 [DESIGN.md](DESIGN.md)；每批加固的记录不在仓库里。
 
 ---
 
 ## 1. 当前结构
 
 ```
-D:\My_APP
+D:\Old_time
 ├── oldtime-web/                 Web 主应用（唯一开发的端）
 │   ├── src/                     React 前端
 │   │   ├── components/pages/    7 个页面文件（Home、Create、Stories、Generating、Reader、Share、Collaborate）
@@ -41,17 +41,16 @@ D:\My_APP
 │   ├── scripts/                 check-budgets（性能预算门禁）、generate-icons、acceptance
 │   ├── public/                  PWA 壳（manifest、sw.js、图标、hero 预载脚本）
 │   └── package.json             前端 + 服务端依赖已合并
-├── docs/                        产品目标、原始方案、技术现状、视觉规范、优化日志
-├── AGENTS.md                    Web-only 工程约定
+├── docs/                        产品目标、原始方案、技术现状、视觉规范
 └── README.md                    仓库首页
 ```
 
-- 前端：React 19 + Vite 8 + TypeScript 6 + Tailwind 3 + Zustand 5 + TanStack Query 5 + React Router 7 + lucide-react + qrcode-generator；动效只用 Tailwind keyframes 和 CSS transition（Framer Motion 已移除，原因见优化日志批 2.4）
+- 前端：React 19 + Vite 8 + TypeScript 6 + Tailwind 3 + Zustand 5 + TanStack Query 5 + React Router 7 + lucide-react + qrcode-generator；动效只用 Tailwind keyframes 和 CSS transition（Framer Motion 已移除）
 - 后端两套实现、同一套 API 语义：本地 Express 5 + better-sqlite3 + Sharp + Multer + Zod；云端 Qoder Sites Edge Function（`sites-function/routes.mjs`）+ 托管 Postgres（`sites-backend/schema.sql`）+ Storage
 - 数据：本地 SQLite（`server/data/oldtime.db`）+ 本地文件（`server/uploads`）+ `assets` 资产表；云端对象在 Storage，库里存对象路径
 - 数据归属：匿名 `oldtime_owner` cookie，或 `X-Owner-Id` 请求头（前端把 owner 存在 localStorage `oldtime-owner-id`，每个请求显式带头）
 - 迁移：`server/db/migrations.js` + `PRAGMA user_version`（当前 v5，新增 `accounts`、`sessions`）
-- 测试：vitest 单元 23 项（`src/lib/__tests__`）、Express 26 项（`server/tests/api.test.js`）、云端函数 17 项（`sites-backend/tests/function.test.mjs`）；`npm run test:all` 三套一起跑
+- 测试：vitest 单元 34 项（`src/lib/__tests__`）、Express 30 项（`server/tests/api.test.js`）、云端函数 21 项（`sites-backend/tests/function.test.mjs`）；`npm run test:all` 三套一起跑
 - CI：`.github/workflows/ci.yml`，push/PR 时跑 `npm ci`、`lint`、`test:all`、`build`、`build:sites`、`npm audit --omit=dev --audit-level=high`
 - PWA：`public/manifest.json` + `public/sw.js`（`oldtime-v7`），导航网络优先回退外壳、带哈希产物缓存优先，`/api`、`/functions`、`/uploads` 一律不缓存；断网只兜底文字与草稿，照片和录音仍需联网
 

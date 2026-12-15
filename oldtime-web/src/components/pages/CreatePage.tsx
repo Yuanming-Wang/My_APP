@@ -133,9 +133,13 @@ export function CreatePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                   <Images size={25} aria-hidden="true" />
                 )}
               </span>
-              <span className="flex items-center gap-2 font-serif text-xl font-semibold sm:text-2xl">
-                {!busy && !dragging && <Plus size={18} aria-hidden="true" />}
-                {processing ? '正在读取文件…' : dragging ? '松手就加进来' : full ? '已经放满了' : '从相册选择照片或视频'}
+              <span className="text-balance font-serif text-xl font-semibold sm:text-2xl">
+                {!busy && !dragging && <Plus size={18} aria-hidden="true" className="mr-2 inline-block align-[-0.15em]" />}
+                {processing ? '正在读取文件…' : dragging ? '松手就加进来' : full ? '已经放满了' : (
+                  <>
+                    从相册<span className="whitespace-nowrap">选择</span>照片或视频
+                  </>
+                )}
               </span>
               <span className="mt-2 text-sm leading-relaxed text-ink-soft sm:text-base">
                 {full ? `最多 ${MAX_PHOTOS} 张照片和 ${MAX_VIDEOS} 个视频` : '也可以把照片直接拖到这里'}

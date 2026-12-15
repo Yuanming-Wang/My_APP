@@ -23,7 +23,7 @@ export function Toast({ message, duration = 2500, onClose }: ToastProps) {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-24 left-0 right-0 z-[10000] flex justify-center pointer-events-none px-4"
+      className="fixed left-0 right-0 top-24 z-[10000] flex justify-center pointer-events-none px-4 sm:bottom-24 sm:top-auto"
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? 'translateY(0)' : 'translateY(8px)',

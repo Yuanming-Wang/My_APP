@@ -725,6 +725,18 @@ test('账号：规则、重复注册、连续错密码锁定、找回密码、�
   assert.equal(anonymousChange.res.status, 401)
 })
 
+test('账号：读会话不占尝试额度，只有验密码的接口才限流', async () => {
+  // 一家人共用一个 Wi-Fi 时每翻一页就读一次 /me；这些请求不该把 30 次的尝试额度用光（批 4.29）
+  for (let i = 0; i < 31; i += 1) {
+    const me = await request('/api/auth/me')
+    assert.equal(me.res.status, 200)
+  }
+  const registered = await request('/api/auth/register', { method: 'POST', body: { ...ACCOUNT, account: 'uncle@example.com' } })
+  assert.equal(registered.res.status, 201)
+  const loggedIn = await request('/api/auth/login', { method: 'POST', body: { ...ACCOUNT, account: 'uncle@example.com' } })
+  assert.equal(loggedIn.res.status, 200)
+})
+
 test('draft completes into a book and keeps attached assets', async () => {
   const owner = randomUUID()
   const asset = await uploadImage(owner)

@@ -132,7 +132,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
         }`}
       >
         <div className="mx-auto flex h-[76px] max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-10">
-          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="旧时光，回到顶部">
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="旧时光，回到顶部" className="min-h-11">
             <BrandMark inverse={!scrolled} />
           </button>
 
@@ -142,7 +142,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
                 key={item.target}
                 type="button"
                 onClick={() => scrollTo(item.target)}
-                className={`min-h-11 text-[17px] font-medium transition-colors ${
+                className={`min-h-11 min-w-11 text-[17px] font-medium transition-colors ${
                   scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
                 }`}
               >
@@ -152,7 +152,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             <button
               type="button"
               onClick={() => onNavigate(ROUTES.ACCOUNT)}
-              className={`min-h-11 text-[17px] font-medium transition-colors ${
+              className={`min-h-11 min-w-11 text-[17px] font-medium transition-colors ${
                 scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
               }`}
             >
@@ -164,7 +164,7 @@ export function HomePage({ onNavigate, shelfPending, retryShelf }: { onNavigate:
             <button
               type="button"
               onClick={() => onNavigate(ROUTES.ACCOUNT)}
-              className={`min-h-11 whitespace-nowrap px-1 text-[16px] font-medium transition-colors md:hidden ${
+              className={`min-h-11 min-w-11 whitespace-nowrap px-1 text-[16px] font-medium transition-colors md:hidden ${
                 scrolled ? 'text-ink-soft hover:text-ink' : 'text-paper/80 hover:text-paper'
               }`}
             >

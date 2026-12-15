@@ -1,5 +1,38 @@
-# Qoder Sites 构建产物
+# 依赖与构建产物（应用在 oldtime-web/ 下；这里兜底，任何位置都不进仓库）
+node_modules/
+dist/
+dist-ssr/
 dist-sites
+coverage/
+*.tsbuildinfo
+
+# 密钥与本地配置：私钥、证书、环境变量永远不进仓库
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+*.local
+
+# 本地运行数据（数据库、上传的照片和视频）
+server/data/
+server/uploads/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# 日志
+*.log
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
 
 # 本地验收截图与临时产物
 .screenshots/
@@ -7,3 +40,9 @@ dist-sites
 # 本地 agent 工作区与会话画布产物（不进仓库）
 .workbuddy/
 *.miora
+
+# agent 之间的交接文档：换额度、指挥发布用的内部记录，不是产品的一部分，只留在本地
+AGENTS.md
+docs/HANDOFF.md
+docs/OPTIMIZATION_LOG.md
+docs/assets/qoder-*.png

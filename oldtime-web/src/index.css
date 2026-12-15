@@ -571,6 +571,19 @@ html.large-text .text-\[14px\] {
   font-size: 1rem;
 }
 
+/* Tailwind 的 text-sm（14px）跟着 rem 长，大字下只有 17.5px：眉题、页码、步骤名这些小字比标准正文还小。
+   按「12、14px 一律提到 20px」的口径补上。限 screen：打印区里的 text-sm 不受影响，标准和大字印出来还是同一份。 */
+@media screen {
+  html.large-text .text-sm {
+    font-size: 1rem;
+  }
+
+  /* 输入框的字号是写死的 18px（不让手机浏览器聚焦时自动放大），大字下也要跟着长 */
+  html.large-text .input {
+    font-size: 1.0625rem;
+  }
+}
+
 /* 手机上大字模式的工具栏会换行到三排，吸顶会吃掉两成屏幕：改成不吸顶，把地方让给正文 */
 @media (max-width: 639px) {
   html.large-text .reader-screen > header {
@@ -580,6 +593,37 @@ html.large-text .text-\[14px\] {
   /* 顶栏放不下印章 + 字标 + 登录 + 按钮四样：字标只留印章 */
   html.large-text .brand-word {
     display: none;
+  }
+
+  /* 步骤条在大字下标签是 20px，360px 宽的屏会把「装订成书」挤到第二排（批 4.29 实测）。
+     圆点、连线收一收，第三个标签在手机上只写「装订」：一排放得下，顺序和意思不变。 */
+  html.large-text .step-rail > li {
+    gap: 0.375rem;
+  }
+
+  html.large-text .step-rail .step-dot {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  html.large-text .step-rail .step-line {
+    margin-right: 0.25rem;
+    min-width: 0.25rem;
+  }
+
+  html.large-text .step-rail .step-label-long {
+    display: none;
+  }
+
+  html.large-text .step-rail .step-label-short {
+    display: inline;
+  }
+}
+
+/* 大字只管屏幕。打印永远按标准字号排：同一本书不会因为屏幕上开了大字就多印一倍的纸（批 4.29）。 */
+@media print {
+  html.large-text {
+    font-size: 100%;
   }
 }
 

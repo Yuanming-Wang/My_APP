@@ -89,8 +89,12 @@ export function createApp() {
   app.use('/api/upload', rateLimit({ max: 60, message: '上传过于频繁，请稍后再试。' }))
   app.use('/api', ownerContext)
 
-  // 账号接口单独限流：登录、注册、找回都要跑一遍 60 万次哈希，不能让人拿它当算力用
-  app.use('/api/auth', rateLimit({ windowMs: 15 * 60_000, max: 30, message: '尝试次数太多，请 15 分钟后再试。' }), authRouter)
+  // 账号接口单独限流：登录、注册、找回都要跑一遍 60 万次哈希，不能让人拿它当算力用。
+  // 只限这四个要验密码的接口。/me 和 /logout 只是读会话，不跑哈希，也不该占用这 30 次额度：
+  // 一家人共用一个 Wi-Fi 时每翻一页就读一次 /me，30 次很快用光，之后整个账号页会被判成「尝试太多」（批 4.29 实测撞到 429）。
+  const authAttemptLimit = rateLimit({ windowMs: 15 * 60_000, max: 30, message: '尝试次数太多，请 15 分钟后再试。' })
+  app.use(['/api/auth/login', '/api/auth/register', '/api/auth/password', '/api/auth/recover'], authAttemptLimit)
+  app.use('/api/auth', authRouter)
   app.use('/api/books', booksRouter)
   app.use('/api/upload', uploadRouter)
   app.use('/api/drafts', draftsRouter)

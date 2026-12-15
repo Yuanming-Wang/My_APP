@@ -3,7 +3,7 @@
 把照片和老人亲口讲述的故事，做成一本能翻阅、能聆听、能分享、能打印的数字纪念册。给爸妈，给伴侣，也给自己。
 
 [![CI](https://github.com/Yuanming-Wang/Old_time/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuanming-Wang/Old_time/actions/workflows/ci.yml)
-[线上站点](https://oldtime-memoir-kpgzb3zqblz.qoder.zone) · [产品目标](docs/WEB_STRATEGY.md) · [工程约定](AGENTS.md)
+[线上站点](https://oldtime-memoir-kpgzb3zqblz.qoder.zone) · [产品目标](docs/WEB_STRATEGY.md) · [技术现状](docs/ENGINEERING.md)
 
 ![首屏](docs/assets/screenshots/home-desktop.jpg)
 
@@ -50,15 +50,14 @@ Vite 会把 `/api` 和 `/uploads` 请求转发给 Express。服务端环境变�
 | `npm run db:backup -- --keep=14` | 在线备份数据库并校验 |
 | `npm run maintenance` | 清理回收站书籍和过期未绑定资产 |
 
-全部命令（恢复、归属迁移、资产清理、图标生成）见 [AGENTS.md](AGENTS.md#oldtime-web)。
+全部脚本（恢复、归属迁移、资产清理、图标生成）在 `oldtime-web/package.json` 的 `scripts` 里。
 
 ## 目录
 
 ```
 oldtime-web/    Web 应用：React 前端 + Express 后端 + 云端函数
-docs/           产品目标、原始方案、技术现状、视觉规范、优化日志
+docs/           产品目标、原始方案、技术现状、视觉规范
 .github/        CI、Dependabot、Issue 与 PR 模板
-AGENTS.md       工程约定、命令、部署与发布流程
 ```
 
 ## 技术栈
@@ -78,12 +77,10 @@ AGENTS.md       工程约定、命令、部署与发布流程
 | [docs/PRODUCT.md](docs/PRODUCT.md) | 原始产品方案 |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | 技术现状、已知问题、技术路线 |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉规范 |
-| [docs/OPTIMIZATION_LOG.md](docs/OPTIMIZATION_LOG.md) | 每批优化改了什么、怎么验证、还剩什么 |
-| [AGENTS.md](AGENTS.md) | 工程约定、部署与发布 |
 
 ## 部署
 
-生产环境部署、发布流程和账户分工见 [AGENTS.md](AGENTS.md#deployment-production)。
+线上站点由 Qoder Sites 托管，发布内容就是 `npm run build:sites` 的产物（`oldtime-web/dist-sites`）。
 
 ## 版权
 

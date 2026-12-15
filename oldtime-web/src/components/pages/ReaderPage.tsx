@@ -464,7 +464,7 @@ export function ReaderPage({ book, shared = false, offline = false, onRetry, onN
       </div>
       <div className="book-print" ref={printRef}>
         <Cover book={book} printable />
-        {book.pages.map((item) => <Chapter page={item} key={item.id} large={large} printable />)}
+        {book.pages.map((item) => <Chapter page={item} key={item.id} printable />)}
         <Certificate book={book} />
       </div>
     </div>
