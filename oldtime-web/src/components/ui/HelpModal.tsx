@@ -299,7 +299,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
             <div className="space-y-4">
               <div className="rounded-xl border border-line bg-soft/60 p-4">
                 <p className="text-[15px] font-medium text-ink">添加儿女联系方式</p>
-                <p className="mt-1 text-[13px] text-ink-muted">添加后保存在本机，下次可直接一键呼叫或发链接求助。</p>
+                <p className="mt-1 text-[14px] text-ink-muted">添加后保存在本机，下次可直接一键呼叫或发链接求助。</p>
               </div>
 
               <div>
@@ -315,7 +315,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                   className="input"
                   maxLength={20}
                 />
-                {nameError && <p className="mt-1 text-[13px] text-danger">{nameError}</p>}
+                {nameError && <p className="mt-1 text-[14px] text-danger">{nameError}</p>}
               </div>
 
               <div>
@@ -332,7 +332,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                   className="input font-mono"
                   maxLength={11}
                 />
-                {phoneError && <p className="mt-1 text-[13px] text-danger">{phoneError}</p>}
+                {phoneError && <p className="mt-1 text-[14px] text-danger">{phoneError}</p>}
               </div>
 
               <div className="flex gap-3 pt-2">

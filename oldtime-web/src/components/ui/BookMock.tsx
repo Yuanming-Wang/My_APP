@@ -42,8 +42,8 @@ export function BookMock({ coverUrl, title, caption = '家庭纪念册', classNa
           {/* 压边：金色细线，和藏品编号同一族 */}
           <span aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[6px] border border-gold/55" />
           <div className="absolute inset-x-3.5 bottom-3.5 rounded-[6px] bg-paper/95 px-3.5 py-2.5 shadow-sm">
-            <p className={cn('line-clamp-2 text-balance font-serif font-semibold leading-snug text-paper-ink', titleWidth(title) > 9.5 ? 'text-[13px]' : 'text-[16px]')}>{title}</p>
-            <p className="mt-0.5 text-[12px] tracking-[0.12em] text-paper-muted">{caption}</p>
+            <p className={cn('line-clamp-2 text-balance font-serif font-semibold leading-snug text-paper-ink', titleWidth(title) > 9.5 ? 'text-[14px]' : 'text-[16px]')}>{title}</p>
+            <p className="mt-0.5 text-[14px] tracking-[0.12em] text-paper-muted">{caption}</p>
           </div>
         </div>
       </div>

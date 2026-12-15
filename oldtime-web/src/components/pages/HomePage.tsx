@@ -31,7 +31,7 @@ const NAV_ITEMS = [
 const HIGHLIGHTS = ['不用注册，打开就能做', '每本最多十二张照片', '可分享，也可打印成册']
 
 // 首屏大字的第二行：逐字显影，「一本书」用金色点题
-const HERO_TITLE = ['做', '成', '一', '本', '书', '。']
+const HERO_TITLE = ['做', '成', '一', '本', '书']
 const HERO_TITLE_GOLD = new Set([2, 3, 4])
 
 function ShelfSkeleton() {
